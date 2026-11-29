@@ -39,7 +39,9 @@ def storage_from_env(env: Mapping[str, str] | None = None) -> Storage:
         ValueError: If the URL uses a scheme with no backend.
     """
     source = os.environ if env is None else env
-    url = source.get(STORAGE_URL_VARIABLE, DEFAULT_STORAGE_URL)
+    # An unset GitHub secret arrives as an empty string, which must mean
+    # "use the default", not "use the current folder".
+    url = source.get(STORAGE_URL_VARIABLE) or DEFAULT_STORAGE_URL
     parsed = urlparse(url)
     if parsed.scheme in {"", "file"}:
         # "file://./data" parses with "." as the host, so rejoin host and path.

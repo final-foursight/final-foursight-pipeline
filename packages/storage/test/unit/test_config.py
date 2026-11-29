@@ -14,6 +14,13 @@ def test_defaults_to_local_data_folder() -> None:
     assert store.root == Path("data")
 
 
+def test_empty_url_means_default() -> None:
+    """An empty variable, as an unset CI secret gives, is treated as unset."""
+    store = storage_from_env({"FOURSIGHT_STORAGE_URL": ""})
+    assert isinstance(store, LocalStorage)
+    assert store.root == Path("data")
+
+
 @pytest.mark.parametrize(
     ("url", "expected"),
     [

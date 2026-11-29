@@ -1,0 +1,37 @@
+name: NET snapshot
+
+# A thin wrapper: all logic lives in the `ingest-net` command, which also runs
+# locally. The job stores a snapshot only when the NCAA has published new
+# rankings, so a run with nothing new is a harmless no-op. Scheduled runs can
+# start late, and GitHub pauses schedules after about 60 days without repo
+# activity. The storage secrets are created by the repo owner. Without them the
+# job writes to the runner's own disk and the snapshot is lost.
+on:
+  schedule:
+    # 15:00 UTC, which is the morning in the US.
+    - cron: "0 15 * * *"
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: net-snapshot
+  cancel-in-progress: false
+
+jobs:
+  snapshot:
+    name: Snapshot NET rankings
+    runs-on: ubuntu-latest
+    env:
+      FOURSIGHT_STORAGE_URL: ${{ secrets.FOURSIGHT_STORAGE_URL }}
+      FOURSIGHT_S3_ENDPOINT_URL: ${{ secrets.FOURSIGHT_S3_ENDPOINT_URL }}
+      AWS_ACCESS_KEY_ID: ${{ secrets.AWS_ACCESS_KEY_ID }}
+      AWS_SECRET_ACCESS_KEY: ${{ secrets.AWS_SECRET_ACCESS_KEY }}
+    steps:
+      - uses: actions/checkout@v7
+      - uses: astral-sh/setup-uv@v7
+        with:
+          enable-cache: true
+      - run: uv sync
+      - run: uv run ingest-net --sport mbb
