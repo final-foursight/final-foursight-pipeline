@@ -1,0 +1,10 @@
+comment:
+  layout: "diff, flags, files"
+  behavior: default
+  # Post a comment on every PR, not only when coverage changes.
+  require_changes: false
+  # Do not require a base report, so the first PRs still get a comment.
+  require_base: false
+  # Only comment when this PR produced a coverage report.
+  require_head: true
+  hide_project_coverage: false

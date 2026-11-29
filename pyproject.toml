@@ -78,7 +78,10 @@ convention = "google"
 # pytest at their directory explicitly.
 testpaths = ["packages/*/test/unit"]
 # importlib mode lets test files in different packages share a file name.
-addopts = "--import-mode=importlib"
+addopts = "--import-mode=importlib --strict-markers"
+markers = [
+    "live: hits a real external service, so it runs manually or in the Live workflow",
+]
 
 [tool.coverage.run]
 source_pkgs = ["final_foursight_data", "final_foursight_schemas"]

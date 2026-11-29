@@ -1,6 +1,14 @@
 # final-foursight-pipeline
 
-Ingestion, features, models and simulation for [final-foursight](../BRIEF.md), a men's college basketball bracketology site. The pipeline produces versioned static files that the web app reads.
+[![CI](https://github.com/final-foursight/final-foursight-pipeline/actions/workflows/ci.yml/badge.svg)](https://github.com/final-foursight/final-foursight-pipeline/actions/workflows/ci.yml)
+[![CodeQL](https://github.com/final-foursight/final-foursight-pipeline/actions/workflows/codeql.yml/badge.svg)](https://github.com/final-foursight/final-foursight-pipeline/actions/workflows/codeql.yml)
+[![codecov](https://codecov.io/gh/final-foursight/final-foursight-pipeline/branch/main/graph/badge.svg)](https://codecov.io/gh/final-foursight/final-foursight-pipeline)
+[![Release](https://img.shields.io/github/v/release/final-foursight/final-foursight-pipeline?include_prereleases)](https://github.com/final-foursight/final-foursight-pipeline/releases)
+[![Python 3.12](https://img.shields.io/badge/python-3.12-blue.svg)](https://www.python.org/downloads/release/python-3120/)
+[![uv](https://img.shields.io/endpoint?url=https://raw.githubusercontent.com/astral-sh/uv/main/assets/badge/v0.json)](https://github.com/astral-sh/uv)
+[![Ruff](https://img.shields.io/endpoint?url=https://raw.githubusercontent.com/astral-sh/ruff/main/assets/badge/v2.json)](https://github.com/astral-sh/ruff)
+
+Ingestion, features, models and simulation for final-foursight, a men's college basketball bracketology site. The pipeline produces versioned static files that the web app reads.
 
 ## Status
 
@@ -29,6 +37,7 @@ make lint        # ruff lint and format check
 make typecheck   # strict mypy, one run per package
 make arch        # package import rules
 make unittest    # unit tests with coverage, no network
+make live        # live smoke tests that hit real sources, manual only
 make security    # bandit and a dependency audit
 make check       # all of the above except security, mirrors CI
 ```
