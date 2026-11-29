@@ -6,13 +6,16 @@ response says which games it is "Through", for example "Through Games Apr. 06
 2026". That text is the identity of a snapshot: if it matches one already
 stored, nothing is written.
 
-Each snapshot is stored exactly as received, plus a small metadata file with
-the fetch time. The data file is written last, so its presence means the
-snapshot is complete.
+The default source is the NCAA's own rankings page, fetched directly. The
+public `henrygd/ncaa-api` instance is kept as a switchable fallback with
+`--source ncaa-api`. Each snapshot is stored exactly as received, plus a small
+metadata file with the fetch time. The data file is written last, so its
+presence means the snapshot is complete.
 
 Sample run commands:
 
     uv run ingest-net --sport mbb
+    uv run ingest-net --sport mbb --source ncaa-api
     FOURSIGHT_STORAGE_URL=file://./data uv run ingest-net --sport mbb
 """
 
@@ -24,20 +27,17 @@ import sys
 from collections.abc import Callable, Sequence
 from dataclasses import dataclass
 from datetime import UTC, date, datetime
+from html.parser import HTMLParser
 
 from final_foursight_data.http import fetch_bytes
 from final_foursight_data.rate_limit import HardStopError, RateLimiter
 from final_foursight_schemas import Sport
 from final_foursight_storage import Storage, storage_from_env
 
-SOURCE = "ncaa-api"
-BASE_URL = "https://ncaa-api.henrygd.me/rankings/"
-# The source asks for at most 3 requests per second. A daily job makes one.
+# Each source gets its own raw area. Neither states a limit for a single daily
+# request. henrygd/ncaa-api asks for at most 3 requests per second on its own
+# public instance, and we make one request a day.
 MIN_INTERVAL_SECONDS = 1.0
-
-NET_PATHS: dict[Sport, str] = {
-    Sport.MBB: "basketball-men/d1/ncaa-mens-basketball-net-rankings",
-}
 
 # calendar.month_abbr[0] is empty, so numbering starts at the second entry.
 MONTHS: dict[str, int] = {
@@ -59,6 +59,140 @@ class UnrecognizedResponseError(ValueError):
     """
 
 
+class RowCounter(HTMLParser):
+    """Counts the data rows of the rankings table in an HTML page.
+
+    Attributes:
+        rows: Number of table rows that hold at least one data cell.
+    """
+
+    def __init__(self) -> None:
+        """Start with no rows seen."""
+        super().__init__()
+        self.rows = 0
+        self.in_row = False
+        self.row_has_cell = False
+
+    def handle_starttag(self, tag: str, attrs: list[tuple[str, str | None]]) -> None:
+        """Track entering a row or a data cell."""
+        if tag == "tr":
+            self.in_row = True
+            self.row_has_cell = False
+        elif tag == "td" and self.in_row:
+            self.row_has_cell = True
+
+    def handle_endtag(self, tag: str) -> None:
+        """Count a finished row if it had data cells."""
+        if tag == "tr":
+            self.rows += self.row_has_cell
+            self.in_row = False
+
+
+def find_updated_text(text: str) -> str:
+    """Find the "Through Games ..." text in a page or response.
+
+    Args:
+        text: The decoded response body.
+
+    Returns:
+        The matched text, such as "Through Games Apr. 06 2026".
+
+    Raises:
+        UnrecognizedResponseError: If the text is not present.
+    """
+    match = UPDATED_PATTERN.search(text)
+    if match is None:
+        msg = "no 'Through Games' text found in the response"
+        raise UnrecognizedResponseError(msg)
+    return match.group(0)
+
+
+def read_updated_html(payload: bytes) -> str:
+    """Pull the `updated` text out of the ncaa.com page and sanity-check it.
+
+    Args:
+        payload: The page bytes.
+
+    Returns:
+        The "Through Games ..." text.
+
+    Raises:
+        UnrecognizedResponseError: If the page has no such text or no table
+            rows, as when a block page or a changed layout comes back.
+    """
+    text = payload.decode("utf-8", errors="replace")
+    updated = find_updated_text(text)
+    counter = RowCounter()
+    counter.feed(text)
+    if counter.rows == 0:
+        msg = "page has no ranking table rows"
+        raise UnrecognizedResponseError(msg)
+    return updated
+
+
+def read_updated_json(payload: bytes) -> str:
+    """Pull the `updated` text out of an ncaa-api response and sanity-check it.
+
+    Args:
+        payload: The response body.
+
+    Returns:
+        The `updated` text.
+
+    Raises:
+        UnrecognizedResponseError: If the body is not JSON, has no `updated`
+            text, or has no ranking rows.
+    """
+    try:
+        document = json.loads(payload)
+        updated = document["updated"]
+        rows = document["data"]
+    except (ValueError, KeyError, TypeError) as error:
+        msg = "response is not the expected NET JSON"
+        raise UnrecognizedResponseError(msg) from error
+    if not isinstance(updated, str) or not isinstance(rows, list) or not rows:
+        msg = "response has no updated text or no ranking rows"
+        raise UnrecognizedResponseError(msg)
+    return updated
+
+
+@dataclass(frozen=True)
+class NetSource:
+    """Where the NET comes from and how to read it.
+
+    Attributes:
+        name: Used in storage keys, so each source has its own raw area.
+        urls: The request URL for each sport built so far.
+        extension: File extension of the raw response.
+        read_updated: Validates a response and returns its "Through" text.
+    """
+
+    name: str
+    urls: dict[Sport, str]
+    extension: str
+    read_updated: Callable[[bytes], str]
+
+
+NCAA_COM = NetSource(
+    name="ncaa-com",
+    urls={
+        Sport.MBB: "https://www.ncaa.com/rankings/basketball-men/d1/ncaa-mens-basketball-net-rankings"
+    },
+    extension="html",
+    read_updated=read_updated_html,
+)
+NCAA_API = NetSource(
+    name="ncaa-api",
+    urls={
+        Sport.MBB: "https://ncaa-api.henrygd.me/rankings/basketball-men/d1/ncaa-mens-basketball-net-rankings"
+    },
+    extension="json",
+    read_updated=read_updated_json,
+)
+SOURCES: dict[str, NetSource] = {NCAA_COM.name: NCAA_COM, NCAA_API.name: NCAA_API}
+DEFAULT_SOURCE = NCAA_COM.name
+
+
 @dataclass(frozen=True)
 class SnapshotResult:
     """What one run of the job did.
@@ -74,22 +208,23 @@ class SnapshotResult:
     updated: str
 
 
-def net_url(sport: Sport) -> str:
-    """Build the request URL for a sport's NET rankings.
+def net_url(source: NetSource, sport: Sport) -> str:
+    """Find the request URL for a source and sport.
 
     Args:
+        source: Which source to use.
         sport: Which sport to fetch.
 
     Returns:
         The full URL.
 
     Raises:
-        ValueError: If no source path is configured for the sport yet.
+        ValueError: If no URL is configured for the sport yet.
     """
-    if sport not in NET_PATHS:
+    if sport not in source.urls:
         msg = f"NET snapshots are not built for sport {sport.value!r}"
         raise ValueError(msg)
-    return BASE_URL + NET_PATHS[sport]
+    return source.urls[sport]
 
 
 def parse_through_date(updated: str) -> date:
@@ -124,50 +259,28 @@ def season_for(through: date) -> int:
     return through.year if through.month <= LAST_SPRING_MONTH else through.year + 1
 
 
-def snapshot_key(sport: Sport, through: date) -> str:
+def snapshot_key(source: NetSource, sport: Sport, through: date) -> str:
     """Build the storage key of a snapshot's data file.
 
     Args:
+        source: Which source the snapshot came from.
         sport: Which sport the snapshot is for.
         through: The date of the last games included.
 
     Returns:
-        A key such as `raw/mbb/ncaa-api/net-rankings/2026/through-2026-04-06.json`.
+        A key such as
+        `raw/mbb/ncaa-com/net-rankings/2026/through-2026-04-06.html`.
     """
     season = season_for(through)
-    return f"raw/{sport.value}/{SOURCE}/net-rankings/{season}/through-{through}.json"
-
-
-def read_updated(payload: bytes) -> str:
-    """Pull the `updated` text out of a response and sanity-check it.
-
-    Args:
-        payload: The response body.
-
-    Returns:
-        The `updated` text.
-
-    Raises:
-        UnrecognizedResponseError: If the body is not JSON, has no `updated`
-            text, or has no ranking rows.
-    """
-    try:
-        document = json.loads(payload)
-        updated = document["updated"]
-        rows = document["data"]
-    except (ValueError, KeyError, TypeError) as error:
-        msg = "response is not the expected NET JSON"
-        raise UnrecognizedResponseError(msg) from error
-    if not isinstance(updated, str) or not isinstance(rows, list) or not rows:
-        msg = "response has no updated text or no ranking rows"
-        raise UnrecognizedResponseError(msg)
-    return updated
+    folder = f"raw/{sport.value}/{source.name}/net-rankings/{season}"
+    return f"{folder}/through-{through}.{source.extension}"
 
 
 def ingest_net(
     sport: Sport,
     store: Storage,
     fetch: Callable[[str], bytes],
+    source: NetSource = NCAA_COM,
     now: Callable[[], datetime] = lambda: datetime.now(UTC),
 ) -> SnapshotResult:
     """Fetch the current NET and store it if it is new.
@@ -176,6 +289,7 @@ def ingest_net(
         sport: Which sport to fetch.
         store: Where snapshots are kept.
         fetch: Returns the body for a URL. Replaceable in tests.
+        source: Where to fetch from. Defaults to ncaa.com.
         now: Returns the current time, timezone-aware. Replaceable in tests.
 
     Returns:
@@ -185,15 +299,16 @@ def ingest_net(
         UnrecognizedResponseError: If the response is not the expected table.
         HardStopError: If the source blocks the request.
     """
-    url = net_url(sport)
+    url = net_url(source, sport)
     fetched_at = now()
     payload = fetch(url)
-    updated = read_updated(payload)
-    key = snapshot_key(sport, parse_through_date(updated))
+    updated = source.read_updated(payload)
+    key = snapshot_key(source, sport, parse_through_date(updated))
     if store.exists(key):
         return SnapshotResult(stored=False, key=key, updated=updated)
     metadata = {"url": url, "fetched_at": fetched_at.isoformat(), "updated": updated}
-    store.write(key.removesuffix(".json") + ".meta.json", json.dumps(metadata).encode())
+    meta_key = key.removesuffix("." + source.extension) + ".meta.json"
+    store.write(meta_key, json.dumps(metadata).encode())
     # Last, so a crash above leaves no data file and the next run retries.
     store.write(key, payload)
     return SnapshotResult(stored=True, key=key, updated=updated)
@@ -211,6 +326,7 @@ def main(argv: Sequence[str] | None = None) -> int:
     """
     parser = argparse.ArgumentParser(description="Snapshot the NCAA NET rankings.")
     parser.add_argument("--sport", required=True, choices=[s.value for s in Sport])
+    parser.add_argument("--source", default=DEFAULT_SOURCE, choices=sorted(SOURCES))
     args = parser.parse_args(argv)
     limiter = RateLimiter(MIN_INTERVAL_SECONDS)
     try:
@@ -218,6 +334,7 @@ def main(argv: Sequence[str] | None = None) -> int:
             Sport(args.sport),
             storage_from_env(),
             lambda url: fetch_bytes(url, limiter),
+            SOURCES[args.source],
         )
     except HardStopError as error:
         print(f"stopped: {error}", file=sys.stderr)
