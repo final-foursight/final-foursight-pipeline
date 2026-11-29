@@ -1,4 +1,4 @@
-.PHONY: help sync lint format typecheck arch unittest security lockfile check
+.PHONY: help sync lint format typecheck arch unittest live security lockfile check
 
 # Packages that have code today. Add each new package here as it is created.
 PACKAGES := schemas data
@@ -27,7 +27,10 @@ arch: ## Check the package import rules
 	uv run lint-imports
 
 unittest: ## Fast unit tests with coverage, no network
-	uv run pytest --cov --cov-report=term-missing
+	uv run pytest --cov --cov-report=term-missing --cov-report=xml
+
+live: ## Live smoke tests that hit real sources, run manually
+	uv run pytest $(wildcard packages/*/test/smoke) -m live -v
 
 security: ## Static security scan and dependency audit
 	uv run bandit -q -r $(wildcard packages/*/src)

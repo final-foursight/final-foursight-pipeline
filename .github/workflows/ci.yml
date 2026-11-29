@@ -58,6 +58,27 @@ jobs:
           enable-cache: true
       - run: uv sync
       - run: make unittest
+      # Pinned to a full commit SHA because this is a third-party action. The
+      # upload is non-blocking: fork and Dependabot PRs cannot read the token,
+      # and a Codecov outage should not fail an unrelated PR.
+      - uses: codecov/codecov-action@0fb7174895f61a3b6b78fc075e0cd60383518dac # v5.5.5
+        with:
+          token: ${{ secrets.CODECOV_TOKEN }}
+          files: coverage.xml
+          fail_ci_if_error: false
+
+  pre-commit:
+    name: Pre-commit hooks
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v7
+      - uses: astral-sh/setup-uv@v7
+        with:
+          enable-cache: true
+      - run: uv sync
+      # Runs every hook on every file, so a contributor who skipped installing
+      # the hooks locally is still caught here.
+      - run: uv run pre-commit run --all-files
 
   architecture:
     name: Package import rules
@@ -110,7 +131,7 @@ jobs:
   ci-passed:
     name: CI passed
     if: always()
-    needs: [lint, typecheck, test, architecture, security, lockfile, commits]
+    needs: [lint, typecheck, test, pre-commit, architecture, security, lockfile, commits]
     runs-on: ubuntu-latest
     steps:
       - name: Fail if any required job failed or was cancelled
