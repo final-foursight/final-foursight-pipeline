@@ -1,7 +1,7 @@
 .PHONY: help sync lint format typecheck arch unittest live security lockfile check
 
 # Packages that have code today. Add each new package here as it is created.
-PACKAGES := schemas data
+PACKAGES := schemas data storage
 
 help: ## Show this help
 	@grep -E '^[a-zA-Z_-]+:.*?## ' $(MAKEFILE_LIST) | awk 'BEGIN {FS = ":.*?## "}; {printf "%-12s %s\n", $$1, $$2}'

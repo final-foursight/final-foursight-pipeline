@@ -1,0 +1,23 @@
+[project]
+name = "final-foursight-storage"
+version = "0.0.0"
+description = "One storage interface over a local folder or an object store."
+requires-python = ">=3.12"
+dependencies = [
+    "boto3>=1.44.13",
+    "duckdb>=2.0.1",
+]
+
+[build-system]
+requires = ["uv_build>=0.11.16,<0.14.0"]
+build-backend = "uv_build"
+
+[tool.mypy]
+python_version = "3.12"
+strict = true
+
+# boto3 and botocore ship no type information, so only they are exempt from
+# the missing-stubs error. Everything else stays strict.
+[[tool.mypy.overrides]]
+module = ["boto3", "boto3.*", "botocore", "botocore.*"]
+ignore_missing_imports = true

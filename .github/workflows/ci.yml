@@ -35,7 +35,7 @@ jobs:
       fail-fast: false
       matrix:
         # Add each new package here as it is created.
-        package: [schemas, data]
+        package: [schemas, data, storage]
     steps:
       - uses: actions/checkout@v7
       - uses: astral-sh/setup-uv@v7
