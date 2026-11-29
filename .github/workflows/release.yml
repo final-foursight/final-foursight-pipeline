@@ -1,0 +1,68 @@
+name: Release
+
+# Tags and publishes a GitHub release from conventional commits. It makes no
+# version commit, because `main` is protected and requires pull requests, so
+# the version lives in git tags and not in pyproject.toml.
+on:
+  push:
+    branches: [main]
+  workflow_dispatch:
+    inputs:
+      noop:
+        description: "Dry run: print what would be released without tagging"
+        type: boolean
+        default: true
+
+permissions:
+  contents: write
+  pull-requests: write
+
+concurrency:
+  group: release
+
+jobs:
+  release:
+    name: Tag and release
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v7
+        with:
+          # Tags and the full history decide the next version.
+          fetch-depth: 0
+      - uses: astral-sh/setup-uv@v7
+      - name: Run semantic-release
+        env:
+          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+          NOOP_INPUT: ${{ inputs.noop }}
+        run: |
+          set -e
+          FLAGS=""
+          if [ "$NOOP_INPUT" = "true" ]; then
+            FLAGS="--noop"
+          fi
+          uvx --from "python-semantic-release==10.7.0" semantic-release $FLAGS \
+            -c releaserc.json version \
+            --no-commit --no-changelog --skip-build --push --vcs-release
+      - name: Comment on PRs included in this release
+        env:
+          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+        run: |
+          set -e
+
+          # No tag on HEAD means no release was created, so there is nothing to do.
+          NEW_TAG=$(git describe --tags --exact-match HEAD 2>/dev/null) || {
+            echo "No release was created; skipping PR comments."
+            exit 0
+          }
+          VERSION="${NEW_TAG#v}"
+          RELEASE_URL="https://github.com/${GITHUB_REPOSITORY}/releases/tag/${NEW_TAG}"
+
+          PREV_TAG=$(git describe --tags --abbrev=0 "${NEW_TAG}^" 2>/dev/null) || true
+          RANGE="${PREV_TAG:+$PREV_TAG..}$NEW_TAG"
+
+          # Squash-merge commit subjects end in "(#123)", which names the PR.
+          PR_NUMBERS=$(git log "$RANGE" --pretty=%s | grep -oE '\(#[0-9]+\)' | tr -d '()#' | sort -u)
+
+          for PR in $PR_NUMBERS; do
+            gh pr comment "$PR" --repo "$GITHUB_REPOSITORY" --body "$(printf 'This PR is included in version %s.\n\nThe release is available on [GitHub release](%s)' "$VERSION" "$RELEASE_URL")"
+          done
