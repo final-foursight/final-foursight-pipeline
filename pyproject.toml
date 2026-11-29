@@ -10,6 +10,7 @@ authors = [
 dependencies = [
     "final-foursight-data",
     "final-foursight-schemas",
+    "final-foursight-storage",
 ]
 
 [tool.uv]
@@ -23,6 +24,7 @@ members = ["packages/*"]
 [tool.uv.sources]
 final-foursight-data = { workspace = true }
 final-foursight-schemas = { workspace = true }
+final-foursight-storage = { workspace = true }
 
 [dependency-groups]
 dev = [
@@ -63,7 +65,11 @@ select = [
 
 [tool.ruff.lint.isort]
 # Workspace packages live under packages/, so ruff cannot detect them as ours.
-known-first-party = ["final_foursight_data", "final_foursight_schemas"]
+known-first-party = [
+    "final_foursight_data",
+    "final_foursight_schemas",
+    "final_foursight_storage",
+]
 
 [tool.ruff.lint.pydocstyle]
 convention = "google"
@@ -84,7 +90,11 @@ markers = [
 ]
 
 [tool.coverage.run]
-source_pkgs = ["final_foursight_data", "final_foursight_schemas"]
+source_pkgs = [
+    "final_foursight_data",
+    "final_foursight_schemas",
+    "final_foursight_storage",
+]
 
 [tool.coverage.report]
 fail_under = 90
@@ -94,7 +104,11 @@ show_missing = true
 name = "cz_conventional_commits"
 
 [tool.importlinter]
-root_packages = ["final_foursight_data", "final_foursight_schemas"]
+root_packages = [
+    "final_foursight_data",
+    "final_foursight_schemas",
+    "final_foursight_storage",
+]
 
 # Contracts are added as packages arrive. When features, models and sim exist:
 #   - layers: sim above models above features, never the reverse
@@ -104,4 +118,10 @@ root_packages = ["final_foursight_data", "final_foursight_schemas"]
 name = "Schemas depend on no other pipeline package"
 type = "forbidden"
 source_modules = ["final_foursight_schemas"]
-forbidden_modules = ["final_foursight_data"]
+forbidden_modules = ["final_foursight_data", "final_foursight_storage"]
+
+[[tool.importlinter.contracts]]
+name = "Storage depends on no other pipeline package"
+type = "forbidden"
+source_modules = ["final_foursight_storage"]
+forbidden_modules = ["final_foursight_data", "final_foursight_schemas"]
