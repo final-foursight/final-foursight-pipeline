@@ -1,0 +1,26 @@
+# Environments and secrets
+.venv/
+.env
+.env.*
+!.env.example
+
+# Caches and tool output
+__pycache__/
+*.py[cod]
+.mypy_cache/
+.pytest_cache/
+.ruff_cache/
+.import_linter_cache/
+.coverage
+coverage.xml
+htmlcov/
+
+# Data never goes in git: raw pulls, cached HTML, browser profiles, local files
+/data/
+/raw/
+.browser_profile/
+*.parquet
+*.duckdb
+
+# macOS
+.DS_Store

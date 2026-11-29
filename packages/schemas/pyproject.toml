@@ -1,0 +1,17 @@
+[project]
+name = "final-foursight-schemas"
+version = "0.0.0"
+description = "Canonical table definitions and published output formats."
+requires-python = ">=3.12"
+dependencies = [
+    "pydantic>=2.14.4",
+]
+
+[build-system]
+requires = ["uv_build>=0.11.16,<0.12.0"]
+build-backend = "uv_build"
+
+[tool.mypy]
+python_version = "3.12"
+strict = true
+plugins = ["pydantic.mypy"]
