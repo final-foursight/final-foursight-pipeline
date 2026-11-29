@@ -1,0 +1,28 @@
+name: Live
+
+# Hits real external sources (packages/*/test/smoke). It is kept out of the
+# required CI gate, because a source blocking GitHub's addresses must not fail
+# an unrelated PR. It runs on PRs only when smoke tests or this file change, so
+# the sources are not hit on every push, and it can be run by hand at any time.
+# It sends a plain client name and makes no attempt to get around a block.
+on:
+  pull_request:
+    paths:
+      - "packages/*/test/smoke/**"
+      - ".github/workflows/live.yml"
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  live:
+    name: Live source checks
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v7
+      - uses: astral-sh/setup-uv@v7
+        with:
+          enable-cache: true
+      - run: uv sync
+      - run: make live
