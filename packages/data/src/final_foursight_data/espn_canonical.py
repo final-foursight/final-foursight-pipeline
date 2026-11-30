@@ -110,6 +110,14 @@ def build_season(
         team_records.update({team.team_id: team for team in batch.teams})
         memberships.update({(m.team_id, m.conference_id): m for m in batch.memberships})
     conference_records = normalize_conferences(sport, conferences, groups)
+    listed = {conference.conference_id for conference in conference_records}
+    unlisted = sorted({c for _, c in memberships} - listed)
+    if unlisted:
+        msg = (
+            f"{sport.value} {season}: teams are in conferences with no stored "
+            f"group: {unlisted}. Run ingest-espn again for this season."
+        )
+        raise ValueError(msg)
     members = {team_id for team_id, _ in memberships}
     per_team = Counter(team_id for team_id, _ in memberships)
     non_division_i = sum(

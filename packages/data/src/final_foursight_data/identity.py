@@ -139,7 +139,8 @@ def require_known(
     Raises:
         IdentityError: Listing every unknown id, so one run finds them all.
     """
-    unknown = sorted(set(espn_ids) - set(rows), key=int)
+    # Digit strings sort by length first, which is numeric order.
+    unknown = sorted(set(espn_ids) - set(rows), key=lambda i: (len(i), i))
     if unknown:
         msg = (
             f"{len(unknown)} {kind} missing from the identity file: {unknown}. "

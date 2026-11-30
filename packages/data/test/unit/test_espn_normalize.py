@@ -171,3 +171,19 @@ def test_normalize_conferences_names_come_from_the_identity_file() -> None:
     assert conferences[0].source_ids == {"espn": "7"}
     with pytest.raises(IdentityError):
         normalize_conferences(Sport.MBB, rows, [{"id": "7"}, {"id": "8"}])
+
+
+def test_wrongly_shaped_event_is_a_value_error(
+    recorded_events: EventReader,
+    team_rows: dict[str, IdentityRow],
+    conference_rows: dict[str, IdentityRow],
+) -> None:
+    """A missing score or status names the event instead of a traceback."""
+    events = copy.deepcopy(recorded_events(REGULAR))
+    del events[1]["competitions"][0]["competitors"][0]["score"]
+    with pytest.raises(ValueError, match=f"event {events[1]['id']}"):
+        run(events, team_rows, conference_rows)
+    events = copy.deepcopy(recorded_events(REGULAR))
+    del events[0]["competitions"][0]["status"]
+    with pytest.raises(ValueError, match="not the expected shape"):
+        run(events, team_rows, conference_rows)

@@ -224,3 +224,14 @@ def test_placeholder_events_are_ignored(
     put_scoreboard(raw_store, "20250104", [*events, *junk])
     tables = build_season(raw_store, Sport.MBB, 2025, team_rows, conference_rows)
     assert len(tables.batch.games) == 5
+
+
+def test_membership_needs_a_stored_conference_group(
+    raw_store: LocalStorage,
+    team_rows: dict[str, IdentityRow],
+    conference_rows: dict[str, IdentityRow],
+) -> None:
+    """A team cannot point at a conference the season has no group for."""
+    raw_store.delete(raw_key(Sport.MBB, GROUPS, 2025, "23"))
+    with pytest.raises(ValueError, match="no stored group"):
+        build_season(raw_store, Sport.MBB, 2025, team_rows, conference_rows)

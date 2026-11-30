@@ -151,7 +151,7 @@ def normalize_scoreboard(
         "conferences",
     )
     games = [
-        build_game(event, competition, sport, season, day, teams)
+        build_game_checked(event, competition, sport, season, day, teams)
         for event, competition in competitions
     ]
     team_records = {team["id"]: build_team(teams[team["id"]], sport) for team in seen}
@@ -193,6 +193,38 @@ def build_team(row: IdentityRow, sport: Sport) -> Team:
         abbreviation=row.abbreviation or None,
         source_ids={SOURCE: row.espn_id},
     )
+
+
+def build_game_checked(
+    event: Mapping[str, Any],
+    competition: Mapping[str, Any],
+    sport: Sport,
+    season: int,
+    day: date,
+    teams: Mapping[str, IdentityRow],
+) -> Game:
+    """Build a game, turning a wrongly shaped event into a `ValueError`.
+
+    Args:
+        event: The ESPN event.
+        competition: The event's single competition.
+        sport: Which sport.
+        season: The year the season ends in.
+        day: The date the game is listed under.
+        teams: Team identity rows keyed by ESPN id.
+
+    Returns:
+        The canonical game.
+
+    Raises:
+        ValueError: If the event is missing a field or has the wrong shape,
+            naming the event.
+    """
+    try:
+        return build_game(event, competition, sport, season, day, teams)
+    except (KeyError, TypeError, AttributeError) as error:
+        msg = f"event {event.get('id')} on {day} is not the expected shape: {error!r}"
+        raise ValueError(msg) from error
 
 
 def build_game(
