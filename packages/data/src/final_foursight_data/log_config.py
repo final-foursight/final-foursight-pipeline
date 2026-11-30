@@ -27,6 +27,10 @@ LOG_FORMAT = (
 def configure_logging(level: str | None = None) -> None:
     """Send log lines to stderr, replacing any earlier configuration.
 
+    Call this once at startup, from the main thread, before any worker threads
+    start. It removes and re-adds the sink in separate steps, so calling it from
+    several threads at once could lose or duplicate log lines.
+
     Args:
         level: A loguru level name such as "DEBUG". Defaults to the
             `FOURSIGHT_LOG_LEVEL` environment variable, then INFO.
