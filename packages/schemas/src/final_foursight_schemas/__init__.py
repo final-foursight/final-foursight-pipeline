@@ -16,8 +16,22 @@ from final_foursight_schemas.canonical import (
     TournamentEntry,
 )
 from final_foursight_schemas.sport import Sport
+from final_foursight_schemas.tables import (
+    CONFERENCE_MEMBERSHIPS,
+    CONFERENCES,
+    GAMES,
+    TABLE_COLUMNS,
+    TEAMS,
+    row_of,
+    table_key,
+)
 
 __all__ = [
+    "CONFERENCES",
+    "CONFERENCE_MEMBERSHIPS",
+    "GAMES",
+    "TABLE_COLUMNS",
+    "TEAMS",
     "BidType",
     "CanonicalRecord",
     "Conference",
@@ -27,4 +41,6 @@ __all__ = [
     "Sport",
     "Team",
     "TournamentEntry",
+    "row_of",
+    "table_key",
 ]

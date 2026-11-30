@@ -61,11 +61,19 @@ class FakeS3Client:
         *,
         Bucket: str,  # noqa: N803
         Prefix: str,  # noqa: N803
-        ContinuationToken: str = "",  # noqa: N803
+        ContinuationToken: str | None = None,  # noqa: N803
     ) -> dict[str, Any]:
-        """Return one page of keys under the prefix."""
+        """Return one page of keys under the prefix.
+
+        Like R2, it rejects an empty continuation token.
+        """
+        if ContinuationToken == "":
+            raise ClientError(
+                {"Error": {"Code": "InvalidContinuation", "Message": "bad token"}},
+                "ListObjectsV2",
+            )
         matching = sorted(k for k in self.objects if k.startswith(Prefix))
-        start = int(ContinuationToken or 0)
+        start = int(ContinuationToken) if ContinuationToken else 0
         page = matching[start : start + self.page_size]
         more = start + self.page_size < len(matching)
         result: dict[str, Any] = {

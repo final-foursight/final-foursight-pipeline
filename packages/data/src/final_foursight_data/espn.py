@@ -31,7 +31,12 @@ from final_foursight_data.adapter import (
     RawPayload,
     SourceAdapter,
 )
+from final_foursight_data.espn_normalize import (
+    normalize_conferences,
+    normalize_scoreboard,
+)
 from final_foursight_data.http import fetch_bytes
+from final_foursight_data.identity import load_identity
 from final_foursight_data.rate_limit import RateLimiter
 from final_foursight_schemas import Sport
 
@@ -51,7 +56,14 @@ SCOREBOARD_LIMIT = 400
 MIN_INTERVAL_SECONDS = 2.0
 SCOREBOARD = "scoreboard"
 SEASON = "season"
+# The list of conference groups under Division I for a season, and one group.
+GROUPS = "groups"
+GROUP = "group"
 DATE_PARAM = "date"
+GROUP_ID_PARAM = "group_id"
+# ESPN season type 2 is the regular season, whose groups list every conference
+# for the season.
+GROUPS_SEASON_TYPE = 2
 
 
 class TruncatedResponseError(ValueError):
@@ -96,8 +108,9 @@ class EspnAdapter(SourceAdapter):
         """Build the request URL.
 
         Args:
-            request: A "scoreboard" request with a `date` parameter, or a
-                "season" request.
+            request: A "scoreboard" request with a `date` parameter, a
+                "season" request, a "groups" request for the conference list,
+                or a "group" request with a `group_id` parameter.
 
         Returns:
             The full URL.
@@ -125,6 +138,18 @@ class EspnAdapter(SourceAdapter):
             )
         if request.resource == SEASON:
             return f"{CORE_API}/{path}/seasons/{request.season}"
+        groups = (
+            f"{CORE_API}/{path}/seasons/{request.season}"
+            f"/types/{GROUPS_SEASON_TYPE}/groups"
+        )
+        if request.resource == GROUPS:
+            return f"{groups}/{DIVISION_I_GROUP}/children?limit=100"
+        if request.resource == GROUP:
+            group_id = request.params.get(GROUP_ID_PARAM, "")
+            if not re.fullmatch(r"\d+", group_id):
+                msg = "a group request needs a numeric 'group_id' parameter"
+                raise ValueError(msg)
+            return f"{groups}/{group_id}"
         msg = f"unknown ESPN resource: {request.resource!r}"
         raise ValueError(msg)
 
@@ -151,8 +176,8 @@ class EspnAdapter(SourceAdapter):
     def parse(self, payload: RawPayload) -> list[dict[str, Any]]:
         """Turn a payload into ESPN's own records.
 
-        A scoreboard becomes one record per event. A season resource becomes a
-        single record. Events missing an id, season or competition are skipped
+        A scoreboard becomes one record per event. Every other resource becomes
+        a single record. Events missing an id, season or competition are skipped
         with a warning, because ESPN sometimes lists empty placeholders. A body
         that is not the expected shape is an error, not an empty scoreboard.
 
@@ -170,7 +195,7 @@ class EspnAdapter(SourceAdapter):
         if not isinstance(body, dict):
             msg = f"expected a JSON object, got {type(body).__name__}"
             raise ValueError(msg)
-        if payload.request.resource == SEASON:
+        if payload.request.resource in {SEASON, GROUPS, GROUP}:
             return [body]
         events = body.get("events")
         if not isinstance(events, list):
@@ -197,14 +222,36 @@ class EspnAdapter(SourceAdapter):
     def normalize(
         self, records: list[dict[str, Any]], request: FetchRequest
     ) -> NormalizedBatch:
-        """Not built yet.
+        """Map parsed records to canonical records.
+
+        A scoreboard becomes teams, games and conference memberships. A
+        conference group becomes a conference. Other resources hold nothing
+        canonical and give an empty batch.
 
         Args:
             records: Records returned by `parse`.
             request: The request that produced them.
 
+        Returns:
+            The canonical records found.
+
         Raises:
-            NotImplementedError: Always, until the canonical records land.
+            IdentityError: If a team or conference is missing from its
+                reviewed identity file.
         """
-        msg = "ESPN normalization waits on the conference and tournament records"
-        raise NotImplementedError(msg)
+        sport = request.sport
+        if request.resource == SCOREBOARD:
+            return normalize_scoreboard(
+                records,
+                sport,
+                request.season,
+                request.params[DATE_PARAM],
+                load_identity(sport, "teams"),
+                load_identity(sport, "conferences"),
+            )
+        if request.resource == GROUP:
+            conferences = normalize_conferences(
+                sport, load_identity(sport, "conferences"), records
+            )
+            return NormalizedBatch(conferences=conferences)
+        return NormalizedBatch()

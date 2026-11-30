@@ -21,6 +21,7 @@ Sample run commands:
 import argparse
 import gzip
 import json
+import re
 from collections.abc import Sequence
 from dataclasses import dataclass, field
 from datetime import UTC, date, datetime, timedelta
@@ -32,6 +33,9 @@ from loguru import logger
 from final_foursight_data.adapter import FetchRequest, RawPayload
 from final_foursight_data.espn import (
     DATE_PARAM,
+    GROUP,
+    GROUP_ID_PARAM,
+    GROUPS,
     SCOREBOARD,
     SEASON,
     EspnAdapter,
@@ -356,6 +360,99 @@ def fetch_one_day(
     log.info("{} {} {}: {} games stored", sport.value, season, stamp, len(events))
 
 
+GROUP_ID_IN_REF = re.compile(r"/groups/(\d+)")
+
+
+def ingest_groups(
+    sport: Sport, season: int, store: Storage, adapter: EspnAdapter
+) -> SeasonResult:
+    """Store the conference list and every conference for one season.
+
+    Each resource is stored once and then left alone, since the conferences of
+    a season do not change after it starts. A failed group is recorded and the
+    rest continue. A block stops the run.
+
+    Args:
+        sport: Which sport.
+        season: The year the season ends in.
+        store: Where raw data is kept.
+        adapter: Fetches from ESPN.
+
+    Returns:
+        Which resources were stored, skipped and failed. The names are
+        "groups" for the list and the group id for each conference.
+
+    Raises:
+        HardStopError: If ESPN blocks a request.
+    """
+    result = SeasonResult()
+    listing_key = raw_key(sport, GROUPS, season, "children")
+    if not store.exists(listing_key):
+        request = FetchRequest(sport, season, GROUPS)
+        try:
+            payload = adapter.fetch(request)
+            listing = adapter.parse(payload)[0]
+        except HardStopError:
+            raise
+        except (*TRANSPORT_ERRORS, ValueError) as error:
+            record_failure(result, sport, season, GROUPS, error)
+            return result
+        store_raw(store, listing_key, payload)
+        result.stored.append(GROUPS)
+    else:
+        listing = read_raw(store, listing_key)
+        result.skipped.append(GROUPS)
+    for ref in listing["items"]:
+        match = GROUP_ID_IN_REF.search(ref["$ref"])
+        if match:
+            fetch_group(adapter, store, sport, season, match.group(1), result)
+    log.info(
+        "{} {} groups: {} stored, {} skipped, {} failed",
+        sport.value,
+        season,
+        len(result.stored),
+        len(result.skipped),
+        len(result.failed),
+    )
+    return result
+
+
+def fetch_group(
+    adapter: EspnAdapter,
+    store: Storage,
+    sport: Sport,
+    season: int,
+    group_id: str,
+    result: SeasonResult,
+) -> None:
+    """Store one conference group unless it is already stored.
+
+    Args:
+        adapter: Fetches from ESPN.
+        store: Where raw data is kept.
+        sport: Which sport.
+        season: The year the season ends in.
+        group_id: ESPN's group id, which is the conference id.
+        result: Updated in place with the outcome.
+    """
+    key = raw_key(sport, GROUPS, season, group_id)
+    if store.exists(key):
+        result.skipped.append(group_id)
+        return
+    try:
+        payload = adapter.fetch(
+            FetchRequest(sport, season, GROUP, {GROUP_ID_PARAM: group_id})
+        )
+        adapter.parse(payload)
+    except HardStopError:
+        raise
+    except (*TRANSPORT_ERRORS, ValueError) as error:
+        record_failure(result, sport, season, group_id, error)
+        return
+    store_raw(store, key, payload)
+    result.stored.append(group_id)
+
+
 def non_negative_int(text: str) -> int:
     """Parse a command-line count that cannot be negative.
 
@@ -388,7 +485,9 @@ def main(argv: Sequence[str] | None = None) -> int:
         Exit code: 0 on success, 1 for an unexpected response, 2 if ESPN
         blocked us, 3 if some dates failed and can be retried.
     """
-    parser = argparse.ArgumentParser(description="Ingest ESPN scoreboards.")
+    parser = argparse.ArgumentParser(
+        description="Ingest ESPN scoreboards and conferences."
+    )
     parser.add_argument("--sport", required=True, choices=[s.value for s in Sport])
     parser.add_argument("--season", required=True, type=int)
     parser.add_argument(
@@ -397,18 +496,21 @@ def main(argv: Sequence[str] | None = None) -> int:
     args = parser.parse_args(argv)
     configure_logging()
     try:
+        sport = Sport(args.sport)
+        store, adapter = storage_from_env(), make_adapter()
         result = ingest_season(
-            Sport(args.sport),
+            sport,
             args.season,
-            storage_from_env(),
-            make_adapter(),
+            store,
+            adapter,
             datetime.now(UTC).date(),
             args.refetch_days,
         )
+        groups = ingest_groups(sport, args.season, store, adapter)
     except HardStopError as error:
         log.error("stopped: {}", error)
         return EXIT_BLOCKED
     except (TruncatedResponseError, *TRANSPORT_ERRORS, ValueError) as error:
         log.error("{}", error)
         return EXIT_BAD_RESPONSE
-    return EXIT_SOME_FAILED if result.failed else EXIT_OK
+    return EXIT_SOME_FAILED if result.failed or groups.failed else EXIT_OK
