@@ -78,7 +78,11 @@ class LocalStorage(Storage):
         Args:
             key: The key to remove.
         """
-        self.path_for(key).unlink(missing_ok=True)
+        path = self.path_for(key)
+        # A folder is not a stored key, even when keys exist beneath it, so it
+        # counts as absent. Unlinking one would raise an operating-system error.
+        if not path.is_dir():
+            path.unlink(missing_ok=True)
 
     def exists(self, key: str) -> bool:
         """Say whether a key holds data.

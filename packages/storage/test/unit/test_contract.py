@@ -133,6 +133,13 @@ def test_delete_missing_key_is_not_an_error(store: Storage) -> None:
     assert not store.exists(KEY)
 
 
+def test_delete_of_a_folder_name_is_a_no_op(store: Storage) -> None:
+    """A name that only has keys beneath it is not a key, so nothing happens."""
+    store.write(KEY, b"x")
+    store.delete("raw/mbb")
+    assert store.list_keys() == [KEY]
+
+
 def test_list_keys_by_prefix(store: Storage) -> None:
     """Listing returns sorted keys under the prefix only."""
     store.write("raw/mbb/espn/a.json", b"1")
