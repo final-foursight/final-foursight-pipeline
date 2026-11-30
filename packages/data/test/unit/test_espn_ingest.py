@@ -166,6 +166,17 @@ def test_missing_metadata_is_not_settled(tmp_path: Path) -> None:
     assert run(store, fake).stored == ["20250103"]
 
 
+def test_rejected_body_is_kept_apart(tmp_path: Path) -> None:
+    """A body that fails parsing is archived under 'rejected', not 'scoreboard'."""
+    store = LocalStorage(tmp_path)
+    fake = FakeEspn()
+    fake.scoreboard = b'{"events": "oops"}'
+    result = run(store, fake)
+    assert sorted(result.failed) == ["20250102", "20250103", "20250104"]
+    assert store.exists(raw_key(Sport.MBB, "rejected", 2025, "20250103"))
+    assert not store.exists(raw_key(Sport.MBB, SCOREBOARD, 2025, "20250103"))
+
+
 def test_truncated_scoreboard_stops_the_run(tmp_path: Path) -> None:
     """A possibly cut-off scoreboard is never stored or skipped past."""
     store = LocalStorage(tmp_path)

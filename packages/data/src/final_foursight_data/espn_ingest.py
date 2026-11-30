@@ -48,6 +48,7 @@ log = logger.bind(source="espn")
 # these two hold games.
 REGULAR_SEASON_TYPE = "2"
 POSTSEASON_TYPE = "3"
+REJECTED = "rejected"
 # A stored date counts as settled only if it was fetched more than this many
 # days after the game date, because a late game can finish and a score can be
 # corrected after the first fetch. Anything fetched sooner is fetched again on
@@ -259,6 +260,22 @@ def ingest_season(
     return result
 
 
+def record_failure(
+    result: SeasonResult, sport: Sport, season: int, stamp: str, error: Exception
+) -> None:
+    """Log a failed date and note it in the result.
+
+    Args:
+        result: Updated in place.
+        sport: Which sport.
+        season: The year the season ends in.
+        stamp: The date as `YYYYMMDD`.
+        error: What went wrong.
+    """
+    log.warning("{} {} {}: failed ({})", sport.value, season, stamp, error)
+    result.failed[stamp] = str(error)
+
+
 def fetch_one_day(
     adapter: EspnAdapter,
     store: Storage,
@@ -285,14 +302,22 @@ def fetch_one_day(
     request = FetchRequest(sport, season, SCOREBOARD, {DATE_PARAM: stamp})
     try:
         payload = adapter.fetch(request)
-        events = adapter.parse(payload)
-    except (HardStopError, TruncatedResponseError):
+    except HardStopError:
         raise
-    except (URLError, TimeoutError, ValueError, KeyError) as error:
+    except (URLError, TimeoutError) as error:
         # An HTTPError is a URLError, so a 5xx lands here. The date is left
-        # out of storage and tried again on the next run.
-        log.warning("{} {} {}: failed ({})", sport.value, season, stamp, error)
-        result.failed[stamp] = str(error)
+        # unstored and tried again on the next run.
+        record_failure(result, sport, season, stamp, error)
+        return
+    try:
+        events = adapter.parse(payload)
+    except TruncatedResponseError:
+        raise
+    except (ValueError, KeyError) as error:
+        # Keep the rejected body apart from the scoreboards so it can be
+        # inspected, and so it is never mistaken for a completed date.
+        store_raw(store, raw_key(sport, REJECTED, season, stamp), payload)
+        record_failure(result, sport, season, stamp, error)
         return
     store_raw(store, key, payload)
     result.stored.append(stamp)
