@@ -47,3 +47,13 @@ def test_argument_beats_environment(
     configure_logging("DEBUG")
     logger.debug("shown")
     assert "shown" in capsys.readouterr().err
+
+
+@pytest.mark.parametrize("level", ["DEBUG", "INFO", "WARNING", "ERROR"])
+def test_each_record_shows_its_own_level(
+    capsys: pytest.CaptureFixture[str], level: str
+) -> None:
+    """The rendered level matches the record's level, not a fixed label."""
+    configure_logging("DEBUG")
+    logger.log(level, "message")
+    assert level in capsys.readouterr().err

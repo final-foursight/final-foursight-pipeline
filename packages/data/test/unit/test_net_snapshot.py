@@ -171,10 +171,14 @@ def test_main_reports_stored_then_repeat(
 
     monkeypatch.setattr("final_foursight_data.net_snapshot.fetch_bytes", fake_fetch)
     assert main(args) == 0
-    assert "stored:" in capsys.readouterr().err
+    first = capsys.readouterr()
+    assert "stored:" in first.err
+    assert first.out == ""
     assert requested == [net_url(source, Sport.MBB)]
     assert main(args) == 0
-    assert "already stored:" in capsys.readouterr().err
+    second = capsys.readouterr()
+    assert "already stored:" in second.err
+    assert second.out == ""
 
 
 @pytest.mark.parametrize(
