@@ -6,6 +6,7 @@ requires-python = ">=3.12"
 dependencies = [
     "final-foursight-schemas",
     "final-foursight-storage",
+    "loguru>=0.7.3",
 ]
 
 [project.scripts]
