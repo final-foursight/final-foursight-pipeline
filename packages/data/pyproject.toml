@@ -12,7 +12,7 @@ dependencies = [
 [project.scripts]
 ingest-net = "final_foursight_data.net_snapshot:main"
 ingest-espn = "final_foursight_data.espn_ingest:main"
-draft-identity = "final_foursight_data.espn_identity:main"
+draft-identity = "final_foursight_data.draft_identity:main"
 normalize-espn = "final_foursight_data.espn_canonical:main"
 
 [build-system]

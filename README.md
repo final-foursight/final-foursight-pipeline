@@ -32,7 +32,7 @@ Every job is a command-line entry point. Run them with `uv run <command>`, and a
 |---|---|
 | `ingest-net --sport mbb` | Stores the current NET rankings as received, once per published date. Scheduled daily by `net-snapshot.yml`. |
 | `ingest-espn --sport mbb --season 2026` | Stores one gzipped ESPN scoreboard per date and the season's conferences. Resumable. A 403 or 429 stops the run. Run by hand or with `espn-ingest.yml`. |
-| `draft-identity --sport mbb --season 2026 --kind teams` | Prints proposed identity rows for teams (or `conferences`) the identity files do not know yet. Changes no file. |
+| `draft-identity --sport mbb --season 2026 --kind teams` | Prints proposed rows for ESPN teams (or `conferences`) the identity files do not know yet, and with `--file sources` the matching source key rows. With `--source ncaa-net` it matches the NET's school names to our teams. Changes no file. |
 | `normalize-espn --sport mbb --season 2026` | Builds the canonical Parquet tables for a season from the stored raw data. |
 
 Exit codes for the ingest jobs: 0 success, 1 unexpected response, 2 blocked by the source, 3 some dates failed and can be retried.
@@ -50,11 +50,18 @@ A season is the year it ends in, so 2026 is 2025-26. A refresh of a stored raw f
 
 ## Team and conference identity
 
-`data/src/final_foursight_data/identity/` holds `mbb_teams.csv` and `mbb_conferences.csv`. Each row maps a source's id to our own permanent slug, such as `duke` or `big-ten`. These files are the source of truth for ids. Normalizing stops and lists every id that is not in them, so a new team or conference is always a reviewed addition. Slugs never change once merged.
+`data/src/final_foursight_data/identity/` holds two reviewed CSV files per kind, for teams and for conferences:
+
+| File | Columns | Holds |
+|---|---|---|
+| `mbb_teams.csv`, `mbb_conferences.csv` | `id,name,abbreviation` | Each team or conference once, with our permanent slug id such as `duke` or `big-ten`. |
+| `mbb_teams_sources.csv`, `mbb_conferences_sources.csv` | `id,source,source_key` | Each source's own id or name for that slug. One slug can have several keys from one source and keys from any number of sources. |
+
+These files are the source of truth for ids. Today they map ESPN ids (`espn`) and the NCAA NET school names (`ncaa-net`, for teams). A new source is new rows, with no code change. Jobs stop and list every key that is not in the files, so a new team, conference or spelling is always a reviewed addition. Slugs never change once merged.
+
+To add a source, run `draft-identity` for it, review the printed rows, and append them. A name only matches when exactly one team has the same normalized name. Everything else is logged with its closest candidates, to be mapped by hand.
 
 Conference membership is stored per team per season, so realignment is history. Games against teams that are not in Division I are kept, and such a team simply has no membership for the season.
-
-Planned: a long-format mapping file (`team_id, source, source_key`) so that other sources, which name teams differently, map to the same slugs.
 
 ## Workflows
 

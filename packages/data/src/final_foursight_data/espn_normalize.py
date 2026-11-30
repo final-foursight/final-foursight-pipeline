@@ -165,7 +165,9 @@ def normalize_scoreboard(
         build_game_checked(event, competition, sport, season, day, teams)
         for event, competition in competitions
     ]
-    team_records = {team["id"]: build_team(teams[team["id"]], sport) for team in seen}
+    team_records = {
+        team["id"]: build_team(teams[team["id"]], sport, team["id"]) for team in seen
+    }
     memberships = {
         (teams[team["id"]].our_id, conferences[team["conferenceId"]].our_id): (
             ConferenceMembership(
@@ -186,12 +188,13 @@ def normalize_scoreboard(
     )
 
 
-def build_team(row: IdentityRow, sport: Sport) -> Team:
+def build_team(row: IdentityRow, sport: Sport, espn_id: str) -> Team:
     """Build a team record from an identity row.
 
     Args:
         row: The team's reviewed identity row.
         sport: Which sport.
+        espn_id: ESPN's id for the team.
 
     Returns:
         The canonical team.
@@ -202,7 +205,7 @@ def build_team(row: IdentityRow, sport: Sport) -> Team:
         team_id=row.our_id,
         name=row.name,
         abbreviation=row.abbreviation or None,
-        source_ids={SOURCE: row.espn_id},
+        source_ids={SOURCE: espn_id},
     )
 
 
