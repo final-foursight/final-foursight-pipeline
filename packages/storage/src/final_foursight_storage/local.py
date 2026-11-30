@@ -72,6 +72,14 @@ class LocalStorage(Storage):
             Path(temp_name).unlink(missing_ok=True)
             raise
 
+    def delete(self, key: str) -> None:
+        """Remove a key. Removing a key that is not stored is not an error.
+
+        Args:
+            key: The key to remove.
+        """
+        self.path_for(key).unlink(missing_ok=True)
+
     def exists(self, key: str) -> bool:
         """Say whether a key holds data.
 

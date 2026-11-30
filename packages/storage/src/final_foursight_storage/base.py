@@ -72,6 +72,17 @@ class Storage(ABC):
         """
 
     @abstractmethod
+    def delete(self, key: str) -> None:
+        """Remove a key. Removing a key that is not stored is not an error.
+
+        Args:
+            key: The key to remove.
+
+        Raises:
+            InvalidKeyError: If the key is not a safe relative path.
+        """
+
+    @abstractmethod
     def exists(self, key: str) -> bool:
         """Say whether a key holds data.
 

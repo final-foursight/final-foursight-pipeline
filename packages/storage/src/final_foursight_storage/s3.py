@@ -23,6 +23,10 @@ class S3Client(Protocol):
         """Store an object."""
         ...
 
+    def delete_object(self, *, Bucket: str, Key: str) -> object:  # noqa: N803
+        """Remove an object. S3 does not complain if it is already gone."""
+        ...
+
     def head_object(self, *, Bucket: str, Key: str) -> dict[str, Any]:  # noqa: N803
         """Fetch object metadata, raising `ClientError` if it is missing."""
         ...
@@ -121,6 +125,14 @@ class S3Storage(Storage):
             data: The bytes to store.
         """
         self.client.put_object(Bucket=self.bucket, Key=self.object_key(key), Body=data)
+
+    def delete(self, key: str) -> None:
+        """Remove a key. Removing a key that is not stored is not an error.
+
+        Args:
+            key: The key to remove.
+        """
+        self.client.delete_object(Bucket=self.bucket, Key=self.object_key(key))
 
     def exists(self, key: str) -> bool:
         """Say whether a key holds data.
