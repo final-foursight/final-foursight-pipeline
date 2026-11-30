@@ -207,7 +207,7 @@ def test_normalize_scoreboard_uses_the_identity_files(
 
 def test_normalize_group_gives_a_conference(monkeypatch: pytest.MonkeyPatch) -> None:
     """A conference group becomes a conference."""
-    rows = {"7": IdentityRow("big-ten", "Big Ten", "B10", "7")}
+    rows = {"7": IdentityRow("big-ten", "Big Ten", "B10")}
     monkeypatch.setattr(
         "final_foursight_data.espn.load_identity", lambda sport, kind: rows
     )

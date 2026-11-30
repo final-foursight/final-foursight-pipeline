@@ -1,37 +1,18 @@
-"""Read stored ESPN raw data and draft identity file rows from it.
+"""Read stored ESPN raw data for a season.
 
-The drafting tool looks at every stored scoreboard (for teams) or conference
-group (for conferences) of a season, finds the ids the reviewed identity file
-does not know yet, and prints proposed rows. It changes no file. A person
-reviews the rows and appends them to the CSV.
-
-Sample run commands:
-
-    uv run draft-identity --sport mbb --season 2026 --kind teams
-    uv run draft-identity --sport mbb --season 2026 --kind conferences
+The readers return the scoreboards and conference groups the canonical build
+uses, and the teams and conferences found in them, which the `draft-identity`
+command uses to propose identity rows.
 """
 
-import argparse
-from collections.abc import Sequence
 from typing import Any
-
-from loguru import logger
 
 from final_foursight_data.espn import GROUPS
 from final_foursight_data.espn_ingest import raw_key, read_raw
 from final_foursight_data.espn_normalize import is_usable_event
-from final_foursight_data.identity import (
-    KINDS,
-    IdentityError,
-    draft_rows,
-    format_rows,
-    load_identity,
-)
-from final_foursight_data.log_config import configure_logging
 from final_foursight_schemas import Sport
-from final_foursight_storage import Storage, storage_from_env
+from final_foursight_storage import Storage
 
-log = logger.bind(source="espn")
 SCOREBOARD_FOLDER = "raw/{sport}/espn/scoreboard/{season}"
 GROUPS_LISTING = "children"
 
@@ -130,31 +111,3 @@ def conference_candidates(
         )
         for group in read_groups(store, sport, season)
     }
-
-
-def main(argv: Sequence[str] | None = None) -> int:
-    """Print draft identity rows for ids the identity file lacks.
-
-    Args:
-        argv: Arguments, defaulting to the process arguments.
-
-    Returns:
-        0, whether or not there is anything to add, or 1 if the sport has no
-        identity file.
-    """
-    parser = argparse.ArgumentParser(description="Draft identity file rows.")
-    parser.add_argument("--sport", required=True, choices=[s.value for s in Sport])
-    parser.add_argument("--season", required=True, type=int)
-    parser.add_argument("--kind", required=True, choices=KINDS)
-    args = parser.parse_args(argv)
-    configure_logging()
-    sport, store = Sport(args.sport), storage_from_env()
-    try:
-        known = load_identity(sport, args.kind)
-    except IdentityError as error:
-        log.error("{}", error)
-        return 1
-    find = team_candidates if args.kind == "teams" else conference_candidates
-    rows = draft_rows(find(store, sport, args.season), known)
-    print(format_rows(rows), end="")
-    return 0

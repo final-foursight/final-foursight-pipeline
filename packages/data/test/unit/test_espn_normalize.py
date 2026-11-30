@@ -164,7 +164,7 @@ def test_event_without_both_sides_fails(
 
 def test_normalize_conferences_names_come_from_the_identity_file() -> None:
     """One conference per group, with our id and ESPN's id."""
-    rows = {"7": IdentityRow("big-ten", "Big Ten", "B10", "7")}
+    rows = {"7": IdentityRow("big-ten", "Big Ten", "B10")}
     conferences = normalize_conferences(Sport.MBB, rows, [{"id": "7"}])
     assert len(conferences) == 1
     assert conferences[0].conference_id == "big-ten"

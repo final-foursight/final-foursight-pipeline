@@ -1,32 +1,32 @@
-id,name,abbreviation,espn_id
-acc,Atlantic Coast Conference,ACC,2
-america-east,America East,Am. East,1
-american,American,American,62
-atlantic-10,Atlantic 10,A10,3
-atlantic-sun,Atlantic Sun,Atlantic Sun,46
-big-12,Big 12,Big 12,8
-big-east,Big East,Big East,4
-big-sky,Big Sky,Big Sky,5
-big-south,Big South,Big South,6
-big-ten,Big Ten,Big Ten,7
-big-west,Big West,Big West,9
-caa,Coastal Athletic Association,CAA,10
-conference-usa,Conference USA,CUSA,11
-horizon,Horizon,Horizon,45
-ivy,Ivy,Ivy,12
-meac,MEAC,MEAC,16
-maac,Metro Atlantic Athletic Conference,MAAC,13
-mid-american,Mid-American,MAC,14
-missouri-valley,Missouri Valley,MVC,18
-mountain-west,Mountain West,Mountain West,44
-northeast,Northeast,NEC,19
-ohio-valley,Ohio Valley,OVC,20
-patriot-league,Patriot League,Patriot,22
-sec,Southeastern Conference,SEC,23
-southern,Southern,SoCon,24
-southland,Southland,Southland,25
-summit-league,Summit League,Summit,49
-sun-belt,Sun Belt,Sun Belt,27
-swac,SWAC,SWAC,26
-uac,United Athletic Conference,UAC,30
-west-coast,West Coast,WCC,29
+id,name,abbreviation
+acc,Atlantic Coast Conference,ACC
+america-east,America East,Am. East
+american,American,American
+atlantic-10,Atlantic 10,A10
+atlantic-sun,Atlantic Sun,Atlantic Sun
+big-12,Big 12,Big 12
+big-east,Big East,Big East
+big-sky,Big Sky,Big Sky
+big-south,Big South,Big South
+big-ten,Big Ten,Big Ten
+big-west,Big West,Big West
+caa,Coastal Athletic Association,CAA
+conference-usa,Conference USA,CUSA
+horizon,Horizon,Horizon
+ivy,Ivy,Ivy
+meac,MEAC,MEAC
+maac,Metro Atlantic Athletic Conference,MAAC
+mid-american,Mid-American,MAC
+missouri-valley,Missouri Valley,MVC
+mountain-west,Mountain West,Mountain West
+northeast,Northeast,NEC
+ohio-valley,Ohio Valley,OVC
+patriot-league,Patriot League,Patriot
+sec,Southeastern Conference,SEC
+southern,Southern,SoCon
+southland,Southland,Southland
+summit-league,Summit League,Summit
+sun-belt,Sun Belt,Sun Belt
+swac,SWAC,SWAC
+uac,United Athletic Conference,UAC
+west-coast,West Coast,WCC
