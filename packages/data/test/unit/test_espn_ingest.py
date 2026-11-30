@@ -9,7 +9,6 @@ from urllib.error import HTTPError, URLError
 
 import pytest
 
-from final_foursight_data.adapter import FetchRequest
 from final_foursight_data.espn import (
     SCOREBOARD,
     SCOREBOARD_LIMIT,
@@ -323,6 +322,33 @@ def test_first_write_does_not_call_delete(tmp_path: Path) -> None:
     ]
 
 
+def test_season_with_reversed_dates_is_rejected() -> None:
+    """A start after the end would otherwise mean zero requests and success."""
+    season = {
+        "types": {
+            "items": [
+                {"id": "2", "startDate": "2025-04-01T00:00Z"},
+                {"id": "3", "endDate": "2024-11-01T00:00Z"},
+            ]
+        }
+    }
+    with pytest.raises(ValueError, match="after it ends"):
+        season_dates(season)
+
+
+@pytest.mark.parametrize("damage", [b"not gzip", gzip.compress(b"not json")])
+def test_damaged_cached_season_is_fetched_again(tmp_path: Path, damage: bytes) -> None:
+    """An unreadable stored season is replaced, not a permanent failure."""
+    store = LocalStorage(tmp_path)
+    fake = FakeEspn()
+    key = raw_key(Sport.MBB, SEASON, 2025, "2025")
+    store.write(key, damage)
+    adapter = EspnAdapter(opener=fake, now=lambda: FIXED_NOW)
+    record = ensure_season(adapter, store, Sport.MBB, 2025, LONG_AFTER)
+    assert record == fake.season
+    assert read_raw(store, key) == fake.season
+
+
 def test_unusable_season_is_not_cached(tmp_path: Path) -> None:
     """A season response that cannot give dates is not kept for later runs."""
     store = LocalStorage(tmp_path)
@@ -351,12 +377,6 @@ def test_season_resource_is_stored_once(tmp_path: Path) -> None:
     assert first == second
     assert len([u for u in fake.urls if "/seasons/" in u]) == 1
     assert store.exists(raw_key(Sport.MBB, SEASON, 2025, "2025"))
-
-
-def test_adapter_request_matches_fetch_request() -> None:
-    """The job asks for the scoreboard resource with a date parameter."""
-    request = FetchRequest(Sport.MBB, 2025, SCOREBOARD, {"date": "20250102"})
-    assert "dates=20250102" in EspnAdapter.url(request)
 
 
 @pytest.fixture

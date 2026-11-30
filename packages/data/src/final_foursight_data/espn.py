@@ -113,6 +113,12 @@ class EspnAdapter(SourceAdapter):
             if not re.fullmatch(r"\d{8}", date):
                 msg = "a scoreboard request needs a 'date' parameter (YYYYMMDD)"
                 raise ValueError(msg)
+            try:
+                # Rejects eight digits that are not a real calendar date.
+                datetime.strptime(date, "%Y%m%d")
+            except ValueError as error:
+                msg = f"the 'date' parameter {date!r} is not a real date"
+                raise ValueError(msg) from error
             return (
                 f"{SITE_API}/{path}/scoreboard?dates={date}"
                 f"&groups={DIVISION_I_GROUP}&limit={SCOREBOARD_LIMIT}"

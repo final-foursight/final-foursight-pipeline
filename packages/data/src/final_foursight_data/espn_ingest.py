@@ -197,11 +197,15 @@ def season_dates(season: dict[str, Any]) -> tuple[date, date]:
             raise ValueError(msg)
         start = by_id[REGULAR_SEASON_TYPE]["startDate"]
         end = by_id[POSTSEASON_TYPE]["endDate"]
-        return date.fromisoformat(start[:10]), date.fromisoformat(end[:10])
+        first, last = date.fromisoformat(start[:10]), date.fromisoformat(end[:10])
     except (KeyError, TypeError) as error:
         # Missing or wrongly shaped fields are an unexpected response, not a bug.
         msg = f"season resource is not the expected shape: {error!r}"
         raise ValueError(msg) from error
+    if first > last:
+        msg = f"season {season.get('year')} starts {first} after it ends {last}"
+        raise ValueError(msg)
+    return first, last
 
 
 def ensure_season(
@@ -224,9 +228,13 @@ def ensure_season(
     """
     key = raw_key(sport, SEASON, season, str(season))
     if store.exists(key):
-        cached = dict(read_raw(store, key))
-        if season_dates(cached)[1] < today:
-            return cached
+        try:
+            cached = dict(read_raw(store, key))
+            if season_dates(cached)[1] < today:
+                return cached
+        except (OSError, EOFError, ValueError) as error:
+            # A damaged cached copy is treated as missing and fetched again.
+            log.warning("{} {}: stored season unusable: {}", sport.value, season, error)
     payload = adapter.fetch(FetchRequest(sport, season, SEASON))
     record = adapter.parse(payload)[0]
     # Checked before storing, so an unusable response is not cached for later runs.

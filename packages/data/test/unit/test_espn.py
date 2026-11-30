@@ -70,6 +70,12 @@ def test_url_rejects_a_date_that_is_not_eight_digits(date: str) -> None:
         EspnAdapter.url(scoreboard_request(date))
 
 
+def test_url_rejects_an_impossible_calendar_date() -> None:
+    """Eight digits are not enough: the date must exist."""
+    with pytest.raises(ValueError, match="real date"):
+        EspnAdapter.url(scoreboard_request("20250230"))
+
+
 def test_url_rejects_missing_date_and_unknown_resource() -> None:
     """A malformed request fails before any network call."""
     with pytest.raises(ValueError, match="needs a 'date'"):
