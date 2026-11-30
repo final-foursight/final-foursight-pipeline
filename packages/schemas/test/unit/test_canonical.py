@@ -180,7 +180,7 @@ def make_entry(**overrides: Any) -> TournamentEntry:  # noqa: ANN401 - field val
         "sport": Sport.MBB,
         "sources": frozenset({"espn"}),
         "season": 2025,
-        "team_id": "duke",
+        "team_id": "illinois",
         "seed": 1,
         "region": "East",
     }

@@ -33,9 +33,9 @@ def run(
 
 def test_game_id_ignores_home_and_away_but_not_the_date() -> None:
     """The same game gets the same id from any source."""
-    one = game_id(Sport.MBB, date(2025, 1, 4), "duke", "unc")
-    assert one == game_id(Sport.MBB, date(2025, 1, 4), "unc", "duke")
-    assert one != game_id(Sport.MBB, date(2025, 1, 5), "duke", "unc")
+    one = game_id(Sport.MBB, date(2025, 1, 4), "illinois", "indiana")
+    assert one == game_id(Sport.MBB, date(2025, 1, 4), "indiana", "illinois")
+    assert one != game_id(Sport.MBB, date(2025, 1, 5), "illinois", "indiana")
     assert one.startswith("mbb-")
 
 

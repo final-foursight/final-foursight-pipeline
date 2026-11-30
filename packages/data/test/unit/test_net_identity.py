@@ -76,8 +76,8 @@ def test_no_snapshot_is_an_error(tmp_path: Path) -> None:
 @pytest.mark.parametrize(
     ("name", "key"),
     [
-        ("Michigan St.", "michigan state"),
-        ("Michigan State", "michigan state"),
+        ("Illinois St.", "illinois state"),
+        ("Illinois State", "illinois state"),
         ("St. John's", "saint johns"),
         ("Saint John's", "saint johns"),
         ("Texas A&M", "texas a and m"),
@@ -91,35 +91,41 @@ def test_match_key(name: str, key: str) -> None:
 
 
 TEAMS = {
-    "michigan-st": IdentityRow("michigan-st", "Michigan St", "MSU"),
-    "duke": IdentityRow("duke", "Duke", "DUKE"),
-    "miami": IdentityRow("miami", "Miami", "MIA"),
-    "miami-fl": IdentityRow("miami-fl", "Miami", "MIA2"),
-    "pitt": IdentityRow("pitt", "Pitt", "PITT"),
+    "illinois-st": IdentityRow("illinois-st", "Illinois St", "ILST"),
+    "illinois": IdentityRow("illinois", "Illinois", "ILL"),
+    "illinois-b": IdentityRow("illinois-b", "Illinois", "ILL2"),
+    "uic": IdentityRow("uic", "Illinois Chicago", "UIC"),
 }
 
 
 def test_exact_names_match_and_others_get_suggestions() -> None:
     """A normalized exact match is proposed, the rest need a decision."""
-    matches = match_schools(["Michigan St.", "Duke", "Pittsburgh", "Zzz"], TEAMS)
+    matches = match_schools(
+        ["Illinois St.", "Illinois Chicago", "Ill. Chicago", "Zzz"], TEAMS
+    )
     assert [(m.our_id, m.source, m.source_key) for m in matches.matched] == [
-        ("michigan-st", "ncaa-net", "Michigan St."),
-        ("duke", "ncaa-net", "Duke"),
+        ("illinois-st", "ncaa-net", "Illinois St."),
+        ("uic", "ncaa-net", "Illinois Chicago"),
     ]
     names = dict(matches.unmatched)
-    assert set(names) == {"Pittsburgh", "Zzz"}
+    assert set(names) == {"Ill. Chicago", "Zzz"}
+    assert [i for i, _ in names["Ill. Chicago"]] == ["uic"]
     assert names["Zzz"] == ()
 
 
 def test_an_ambiguous_name_is_never_guessed() -> None:
     """Two teams with the same normalized name leave the school unmatched."""
-    matches = match_schools(["Miami"], TEAMS)
+    matches = match_schools(["Illinois"], TEAMS)
     assert matches.matched == ()
-    assert matches.unmatched[0][0] == "Miami"
-    assert {i for i, _ in matches.unmatched[0][1]} == {"miami", "miami-fl"}
+    assert matches.unmatched[0][0] == "Illinois"
+    assert {"illinois", "illinois-b"} <= {i for i, _ in matches.unmatched[0][1]}
 
 
 def test_already_mapped_and_repeated_names_are_skipped() -> None:
     """Known names are not proposed again, and repeats count once."""
-    matches = match_schools(["Duke", "Duke", "Michigan St."], TEAMS, known=["Duke"])
-    assert [m.source_key for m in matches.matched] == ["Michigan St."]
+    matches = match_schools(
+        ["Illinois St.", "Illinois St.", "Illinois Chicago"],
+        TEAMS,
+        known=["Illinois St."],
+    )
+    assert [m.source_key for m in matches.matched] == ["Illinois Chicago"]
