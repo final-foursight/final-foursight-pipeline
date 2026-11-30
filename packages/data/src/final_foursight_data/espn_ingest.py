@@ -103,7 +103,10 @@ def raw_key(sport: Sport, resource: str, season: int, name: str) -> str:
 
 
 def store_raw(store: Storage, key: str, payload: RawPayload) -> None:
-    """Write a response and its metadata, data file last.
+    """Write a response and its metadata, replacing any earlier copy.
+
+    The old data file is deleted first and the new one written last, so an
+    interrupted refresh never leaves old data that looks complete.
 
     Args:
         store: Where raw data is kept.
@@ -115,9 +118,13 @@ def store_raw(store: Storage, key: str, payload: RawPayload) -> None:
         "fetched_at": payload.fetched_at.isoformat(),
     }
     meta_key = key.removesuffix(".json.gz") + ".meta.json"
+    # Remove any earlier copy first. A refresh that fails after this point
+    # leaves no data file, so the date reads as incomplete and is fetched
+    # again, never old data beside new metadata.
+    store.delete(key)
     store.write(meta_key, json.dumps(metadata).encode())
     # mtime=0 keeps the bytes identical for identical content. The data file
-    # goes last so a crash above leaves no data file and the next run retries.
+    # goes last so its presence means the date is complete.
     store.write(key, gzip.compress(payload.content, mtime=0))
 
 

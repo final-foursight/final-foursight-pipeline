@@ -156,6 +156,30 @@ def test_failed_refresh_is_retried_after_the_window_passes(tmp_path: Path) -> No
     assert run(store, fake, today=date(2025, 2, 1)).stored == ["20250102"]
 
 
+class FailingDataWrite(LocalStorage):
+    """A store whose data writes fail, as a crash during a refresh would."""
+
+    def write(self, key: str, data: bytes) -> None:
+        """Fail on data files, accept metadata."""
+        if key.endswith(".json.gz"):
+            msg = "interrupted"
+            raise OSError(msg)
+        super().write(key, data)
+
+
+def test_interrupted_refresh_leaves_no_old_data(tmp_path: Path) -> None:
+    """A refresh that dies before the data write cannot look complete."""
+    store = LocalStorage(tmp_path)
+    fake = FakeEspn()
+    run(store, fake, fetched=datetime(2025, 1, 2, 23, tzinfo=UTC))
+    key = raw_key(Sport.MBB, SCOREBOARD, 2025, "20250102")
+    assert store.exists(key)
+    with pytest.raises(OSError, match="interrupted"):
+        run(FailingDataWrite(tmp_path), fake)
+    assert not store.exists(key)
+    assert "20250102" in run(store, fake).stored
+
+
 def test_missing_metadata_is_not_settled(tmp_path: Path) -> None:
     """Without a readable fetch time, a stored date is fetched again."""
     store = LocalStorage(tmp_path)
