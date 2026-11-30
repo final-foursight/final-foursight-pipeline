@@ -21,7 +21,8 @@ Sample run commands:
 import argparse
 import gzip
 import json
-from collections.abc import Sequence
+import re
+from collections.abc import Callable, Sequence
 from dataclasses import dataclass, field
 from datetime import UTC, date, datetime, timedelta
 from http.client import IncompleteRead
@@ -32,6 +33,9 @@ from loguru import logger
 from final_foursight_data.adapter import FetchRequest, RawPayload
 from final_foursight_data.espn import (
     DATE_PARAM,
+    GROUP,
+    GROUP_ID_PARAM,
+    GROUPS,
     SCOREBOARD,
     SEASON,
     EspnAdapter,
@@ -356,6 +360,182 @@ def fetch_one_day(
     log.info("{} {} {}: {} games stored", sport.value, season, stamp, len(events))
 
 
+GROUP_ID_IN_REF = re.compile(r"/groups/(\d+)")
+
+
+def valid_listing(listing: object) -> bool:
+    """Say whether a conference list has items that each carry a link.
+
+    Args:
+        listing: The decoded list response.
+
+    Returns:
+        True if it has an `items` list whose entries each have a text `$ref`.
+    """
+    items = listing.get("items") if isinstance(listing, dict) else None
+    return isinstance(items, list) and all(
+        isinstance(item, dict) and isinstance(item.get("$ref"), str) for item in items
+    )
+
+
+def read_valid(store: Storage, key: str, check: Callable[[Any], bool]) -> Any:  # noqa: ANN401 - decoded JSON
+    """Read a stored response, or None if it is missing or unusable.
+
+    Args:
+        store: Where raw data is kept.
+        key: Where the compressed response was written.
+        check: Says whether the decoded body is usable.
+
+    Returns:
+        The decoded body, or None, so the caller fetches it again.
+    """
+    if not store.exists(key):
+        return None
+    try:
+        body = read_raw(store, key)
+    except (OSError, EOFError, ValueError) as error:
+        log.warning("{}: stored copy unreadable, fetching again ({})", key, error)
+        return None
+    if not check(body):
+        log.warning("{}: stored copy is not usable, fetching again", key)
+        return None
+    return body
+
+
+def ingest_groups(
+    sport: Sport, season: int, store: Storage, adapter: EspnAdapter
+) -> SeasonResult:
+    """Store the conference list and every conference for one season.
+
+    Each resource is stored once and then left alone, since the conferences of
+    a season do not change after it starts. A stored copy that cannot be read
+    or fails the same checks as a fresh one is fetched again. A failed group is
+    recorded and the rest continue. A block stops the run.
+
+    Args:
+        sport: Which sport.
+        season: The year the season ends in.
+        store: Where raw data is kept.
+        adapter: Fetches from ESPN.
+
+    Returns:
+        Which resources were stored, skipped and failed. The names are
+        "groups" for the list and the group id for each conference.
+
+    Raises:
+        HardStopError: If ESPN blocks a request.
+    """
+    result = SeasonResult()
+    listing_key = raw_key(sport, GROUPS, season, "children")
+    listing = read_valid(store, listing_key, valid_listing)
+    if listing is None:
+        request = FetchRequest(sport, season, GROUPS)
+        try:
+            payload = adapter.fetch(request)
+            listing = adapter.parse(payload)[0]
+            # Checked before storing, so a bad list is not cached for later runs.
+            if not valid_listing(listing):
+                msg = "the conference list has no usable items"
+                raise ValueError(msg)
+        except HardStopError:
+            raise
+        except (*TRANSPORT_ERRORS, ValueError) as error:
+            record_failure(result, sport, season, GROUPS, error)
+            return result
+        store_raw(store, listing_key, payload)
+        result.stored.append(GROUPS)
+    else:
+        result.skipped.append(GROUPS)
+    for ref in listing["items"]:
+        match = GROUP_ID_IN_REF.search(ref["$ref"])
+        if match:
+            fetch_group(adapter, store, sport, season, match.group(1), result)
+    log.info(
+        "{} {} groups: {} stored, {} skipped, {} failed",
+        sport.value,
+        season,
+        len(result.stored),
+        len(result.skipped),
+        len(result.failed),
+    )
+    return result
+
+
+def fetch_group(
+    adapter: EspnAdapter,
+    store: Storage,
+    sport: Sport,
+    season: int,
+    group_id: str,
+    result: SeasonResult,
+) -> None:
+    """Store one conference group unless a usable copy is already stored.
+
+    Args:
+        adapter: Fetches from ESPN.
+        store: Where raw data is kept.
+        sport: Which sport.
+        season: The year the season ends in.
+        group_id: ESPN's group id, which is the conference id.
+        result: Updated in place with the outcome.
+    """
+    key = raw_key(sport, GROUPS, season, group_id)
+
+    def is_this_group(record: Any) -> bool:  # noqa: ANN401 - decoded JSON
+        """Say whether a decoded body is the group that was asked for."""
+        return isinstance(record, dict) and str(record.get("id")) == group_id
+
+    if read_valid(store, key, is_this_group) is not None:
+        result.skipped.append(group_id)
+        return
+    try:
+        payload = adapter.fetch(
+            FetchRequest(sport, season, GROUP, {GROUP_ID_PARAM: group_id})
+        )
+        record = adapter.parse(payload)[0]
+        # Checked before storing, so a wrong or empty group is not cached.
+        if not is_this_group(record):
+            msg = f"asked for group {group_id}, got {record.get('id')!r}"
+            raise ValueError(msg)
+    except HardStopError:
+        raise
+    except (*TRANSPORT_ERRORS, ValueError) as error:
+        record_failure(result, sport, season, group_id, error)
+        return
+    store_raw(store, key, payload)
+    result.stored.append(group_id)
+
+
+def expected_stamps(
+    store: Storage, sport: Sport, season: int, today: date
+) -> list[str]:
+    """List every scoreboard date a season should have by today.
+
+    Args:
+        store: Where raw data is kept.
+        sport: Which sport.
+        season: The year the season ends in.
+        today: The current date. Later dates are not expected.
+
+    Returns:
+        The dates from the regular season start to the postseason end or
+        today, whichever is first, as `YYYYMMDD`.
+
+    Raises:
+        ValueError: If the season resource is not stored or is unusable.
+    """
+    key = raw_key(sport, SEASON, season, str(season))
+    record = read_valid(store, key, lambda body: isinstance(body, dict))
+    if record is None:
+        msg = (
+            f"{sport.value} {season}: no stored season resource. Run ingest-espn first."
+        )
+        raise ValueError(msg)
+    first, last = season_dates(record)
+    days = (min(last, today) - first).days + 1
+    return [(first + timedelta(days=n)).strftime(DATE_FORMAT) for n in range(days)]
+
+
 def non_negative_int(text: str) -> int:
     """Parse a command-line count that cannot be negative.
 
@@ -388,7 +568,9 @@ def main(argv: Sequence[str] | None = None) -> int:
         Exit code: 0 on success, 1 for an unexpected response, 2 if ESPN
         blocked us, 3 if some dates failed and can be retried.
     """
-    parser = argparse.ArgumentParser(description="Ingest ESPN scoreboards.")
+    parser = argparse.ArgumentParser(
+        description="Ingest ESPN scoreboards and conferences."
+    )
     parser.add_argument("--sport", required=True, choices=[s.value for s in Sport])
     parser.add_argument("--season", required=True, type=int)
     parser.add_argument(
@@ -397,18 +579,21 @@ def main(argv: Sequence[str] | None = None) -> int:
     args = parser.parse_args(argv)
     configure_logging()
     try:
+        sport = Sport(args.sport)
+        store, adapter = storage_from_env(), make_adapter()
         result = ingest_season(
-            Sport(args.sport),
+            sport,
             args.season,
-            storage_from_env(),
-            make_adapter(),
+            store,
+            adapter,
             datetime.now(UTC).date(),
             args.refetch_days,
         )
+        groups = ingest_groups(sport, args.season, store, adapter)
     except HardStopError as error:
         log.error("stopped: {}", error)
         return EXIT_BLOCKED
     except (TruncatedResponseError, *TRANSPORT_ERRORS, ValueError) as error:
         log.error("{}", error)
         return EXIT_BAD_RESPONSE
-    return EXIT_SOME_FAILED if result.failed else EXIT_OK
+    return EXIT_SOME_FAILED if result.failed or groups.failed else EXIT_OK

@@ -1,0 +1,729 @@
+id,name,abbreviation,espn_id
+abilene-chrstn,Abilene Chrstn,ACU,2000
+adams-st,Adams St,ADSU,2001
+adrian,Adrian,ADR,2003
+air-force,Air Force,AF,2005
+ak-anchorage,AK-Anchorage,UAA,1
+akron,Akron,AKR,2006
+alabama,Alabama,ALA,333
+alabama-a-m,Alabama A&M,AAMU,2010
+alabama-st,Alabama St,ALST,2011
+albany-st,Albany St,ABSU,2013
+alcorn-st,Alcorn St,ALCN,2016
+alfred-st,Alfred St,AFST,108820
+alice-lloyd,Alice Lloyd,AL,484
+allegheny,Allegheny,ALLG,2018
+american,American,AMER,44
+angelo-st,Angelo St,AGSU,2025
+app-state,App State,APP,2026
+apprentice,Apprentice,APPR,3111
+aquinas,Aquinas,AQUI,486
+ar-pine-bluff,AR-Pine Bluff,UAPB,2029
+arcadia,Arcadia,ARCA,407
+arizona,Arizona,ARIZ,12
+arizona-st,Arizona St,ASU,9
+ark-baptist,Ark Baptist,ARBA,2027
+arkansas,Arkansas,ARK,8
+arkansas-st,Arkansas St,ARST,2032
+arkansas-tech,Arkansas Tech,ARTE,2033
+arlington-bapt,Arlington Bapt,ABU,3166
+army,Army,ARMY,349
+au-montgomery,AU Montgomery,AUM,2040
+auburn,Auburn,AUB,2
+austin-peay,Austin Peay,APSU,2046
+averett,Averett,AVER,2047
+bakersfield,Bakersfield,CSUB,2934
+ball-state,Ball State,BALL,2050
+baptist-fl,Baptist (Fl),BAP,132013
+barber-scotia,Barber Scotia,BASC,489
+baylor,Baylor,BAY,239
+bellarmine,Bellarmine,BELL,91
+belmont,Belmont,BEL,2057
+belmont-abbey,Belmont Abbey,BMTA,2058
+benedictine-il,Benedictine IL,BNIL,5345
+berea,Berea,BERE,2061
+bethany-wv,Bethany (WV),BCWV,2062
+bethel-tn,Bethel (TN),BTTN,2064
+bethesda,Bethesda,BTHS,3246
+bethune,Bethune,BCU,2065
+biblical-stud,Biblical Stud,CBS,128256
+binghamton,Binghamton,BING,2066
+blackburn,Blackburn,BCKB,2070
+bloomfield,Bloomfield,BFC,2854
+bloomsburg,Bloomsburg,BBU,2071
+blue-mountain,Blue Mountain,BMCU,494
+bluefield,Bluefield,BLU,495
+bluefield-st,Bluefield St,BLUS,2073
+bob-jones,Bob Jones,BOBJ,3243
+boise-st,Boise St,BOIS,68
+boston-college,Boston College,BC,103
+boston-u,Boston U,BU,104
+bowie-st,Bowie St,BOWE,2075
+bowling-green,Bowling Green,BGSU,189
+boyce,Boyce,BOYC,109700
+bradley,Bradley,BRAD,71
+brandeis,Brandeis,BRDS,5426
+brescia,Brescia,BRES,2855
+brevard,Brevard,BRE,2913
+brewton-parker,Brewton Parker,BREW,2077
+brown,Brown,BRWN,225
+bryan,Bryan,BRYN,2081
+bryant,Bryant,BRY,2803
+bryant-str-alb,Bryant Str-Alb,B&SA,131603
+bryant-str-oh,Bryant Str OH,B&SO,131761
+btine-mesa,B'tine Mesa,BENU,110031
+bucknell,Bucknell,BUCK,2083
+buena-vista,Buena Vista,BVU,63
+buffalo,Buffalo,BUF,2084
+butler,Butler,BTLR,2086
+byu,BYU,BYU,252
+c-arkansas,C Arkansas,CARK,2110
+c-connecticut,C Connecticut,CCSU,2115
+c-michigan,C Michigan,CMU,2117
+ca-baptist,CA Baptist,CBU,2856
+cal-poly,Cal Poly,CP,13
+caldwell,Caldwell,CALD,2857
+california,California,CAL,25
+caltech,Caltech,CALT,110450
+calumet,Calumet,CSJ,502
+cameron,Cameron,CAMR,2096
+campbell,Campbell,CAM,2097
+campbellsville,Campbellsville,CBVU,2098
+canisius,Canisius,CAN,2099
+capital,Capital,CAPU,424
+carolina-u,Carolina U,CU,108942
+catawba,Catawba,CAT,2107
+centenary-la,Centenary (LA),CTLA,2113
+centenary-nj,Centenary (NJ),CTNJ,2114
+central-penn,Central Penn,CPC,3164
+central-st,Central St,CNSU,2119
+chaminade,Chaminade,CHAM,2124
+champ-chrstn,Champ Chrstn,CHCC,3134
+charleston,Charleston,COFC,232
+charleston-so,Charleston So,CHSO,2127
+charlotte,Charlotte,CLT,2429
+chattanooga,Chattanooga,UTC,236
+cheyney-pa,Cheyney (PA),CHEY,2129
+chicago-st,Chicago St,CHST,2130
+christendom,Christendom,CTDM,111180
+christian-bros,Christian Bros,CTBR,2131
+cincinnati,Cincinnati,CIN,2132
+city-ny,City (NY),CCNY,170
+cleary,Cleary,CLRY,128438
+clemson,Clemson,CLEM,228
+clermont-oh,Clermont (OH),UCC,108799
+cleveland-st,Cleveland St,CLE,325
+clinton,Clinton,CTON,126954
+co-christian,CO Christian,COCU,2862
+coastal,Coastal,CCU,324
+coastal-ga,Coastal GA,COGA,3189
+coe,Coe,COE,2141
+colgate,Colgate,COLG,2142
+colorado,Colorado,COLO,38
+colorado-coll,Colorado Coll,COLC,2144
+colorado-st,Colorado St,CSU,36
+columbia,Columbia,COLU,171
+columbia-intl,Columbia Int'l,CIU,3242
+columbia-sc,Columbia (SC),CCSC,130401
+concord,Concord,CONC,2148
+concordia-ne,Concordia (NE),CUNE,507
+converse,Converse,CVU,124947
+coppin-st,Coppin St,COPP,2154
+cornell,Cornell,COR,172
+creighton,Creighton,CREI,156
+crown,Crown,CRWN,509
+csu-northridge,CSU Northridge,CSUN,2463
+culver-stock,Culver Stock,CUST,510
+cumberland,Cumberland,CMBL,2161
+cumberlands,Cumberlands,CMBS,511
+curry,Curry,CC,40
+dakota-st,Dakota St,DKSU,512
+dallas,Dallas,DALL,2163
+dallas-chrstn,Dallas Chrstn,DCC,2937
+dartmouth,Dartmouth,DART,159
+davidson,Davidson,DAV,2166
+dayton,Dayton,DAY,2168
+defiance,Defiance,DFC,190
+delaware,Delaware,DEL,48
+delaware-st,Delaware St,DSU,2169
+denver,Denver,DEN,2172
+depaul,DePaul,DEP,305
+desales,DeSales,DSLU,111949
+detroit-mercy,Detroit Mercy,DETM,2174
+dickinson,Dickinson,DKSN,2175
+dist-columbia,Dist Columbia,UDC,2177
+dkta-wesleyan,Dkta Wesleyan,DWU,513
+doane,Doane,DOAN,2178
+dominican-ca,Dominican (CA),DMCA,2957
+dominican-il,Dominican (IL),DMIL,2936
+drake,Drake,DRKE,2181
+drexel,Drexel,DREX,2182
+duke,Duke,DUKE,150
+duquesne,Duquesne,DUQ,2184
+e-illinois,E Illinois,EIU,2197
+e-kentucky,E Kentucky,EKU,2198
+e-michigan,E Michigan,EMU,2199
+e-washington,E Washington,EWU,331
+earlham,Earlham,EARL,2189
+east-carolina,East Carolina,ECU,151
+east-texas-a-m,East Texas A&M,ETAM,2837
+east-west,East West,EAWE,3107
+eastern,Eastern,EU,2196
+eastern-oregon,Eastern Oregon,EOU,2202
+ecclesia,Ecclesia,ECCL,3120
+elizabeth-city,Elizabeth City,ECSU,2207
+elmira,Elmira,ELMR,347
+elms,Elms,ELMS,111948
+elon,Elon,ELON,2210
+embry-rid-az,Embry Rid (AZ),ERAZ,111226
+emerson,Emerson,EMRS,108842
+emmanuel-ma,Emmanuel (MA),ECMA,2211
+erskine,Erskine,ERSK,2215
+etsu,ETSU,ETSU,2193
+eureka,Eureka,ERKA,101
+evangel,Evangel,EVU,2865
+evansville,Evansville,EVAN,339
+evergreen,Evergreen,ESC,2866
+fairfield,Fairfield,FAIR,2217
+farmingdale-st,Farmingdale St,FDSU,3149
+fau,FAU,FAU,2226
+fdu,FDU,FDU,161
+fgcu,FGCU,FGCU,526
+fisher,Fisher,FISH,524
+fisk,Fisk,FISK,2225
+fiu,FIU,FIU,2229
+fl-memorial,FL Memorial,FMU,2227
+fl-national,FL National,FNU,107730
+florida,Florida,FLA,57
+florida-a-m,Florida A&M,FAMU,50
+florida-st,Florida St,FSU,52
+fordham,Fordham,FOR,2230
+fort-valley-st,Fort Valley St,FVSU,2232
+franciscan,Franciscan,FRN,111170
+franklin,Franklin,FRKL,2233
+fresno-pacific,Fresno Pacific,FPU,2235
+fresno-st,Fresno St,FRES,278
+frnklin-pierce,Frnklin Pierce,FP,144
+ft-lauderdale,Ft Lauderdale,UFTL,123362
+fullerton,Fullerton,CSUF,2239
+furman,Furman,FUR,231
+g-washington,G Washington,GW,45
+ga-college,GA College,GCSU,2246
+ga-southern,GA Southern,GASO,290
+gallaudet,Gallaudet,GLDT,417
+gardner-webb,Gardner-Webb,GWEB,2241
+geneva,Geneva,GEN,2242
+george-fox,George Fox,GFU,415
+george-mason,George Mason,GMU,2244
+georgetown,Georgetown,GTWN,46
+georgia,Georgia,UGA,61
+georgia-st,Georgia St,GAST,2247
+georgia-tech,Georgia Tech,GT,59
+georgian-court,Georgian Court,GCTU,111179
+gonzaga,Gonzaga,GONZ,2250
+grambling,Grambling,GRAM,2755
+grand-canyon,Grand Canyon,GCU,2253
+green-bay,Green Bay,GB,2739
+greensboro,Greensboro,GRNB,2256
+gwynedd-mercy,Gwynedd Mercy,GWYD,461
+hampton,Hampton,HAMP,2261
+han-lagrange,Han LaGrange,HLGU,533
+hanover,Hanover,HNVR,2262
+harris-stowe,Harris Stowe,HSSU,534
+harvard,Harvard,HARV,108
+haskell,Haskell,HSKL,535
+hawaii,Hawai'i,HAW,62
+hawaii-hilo,Hawaiʻi Hilo,HAWH,2267
+hi-pacific,HI Pacific,HIPU,2269
+high-point,High Point,HPU,2272
+hofstra,Hofstra,HOF,2275
+holy-cross,Holy Cross,HC,107
+holy-cross-col,Holy Cross Col,HCIN,103524
+holy-family,Holy Family,HFU,420
+hou-christian,Hou Christian,HCU,2277
+houghton,Houghton,HOUG,538
+houston,Houston,HOU,248
+howard,Howard,HOW,47
+howard-payne,Howard Payne,HWPU,2758
+humboldt,Humboldt,CAPH,6183
+huntingdon,Huntingdon,HNTC,2938
+huston-till,Huston Till,HTU,2281
+idaho,Idaho,IDHO,70
+idaho-st,Idaho St,IDST,304
+illinois,Illinois,ILL,356
+illinois-st,Illinois St,ILST,2287
+illinois-tech,Illinois Tech,IIT,73
+incarnate-word,Incarnate Word,UIW,2916
+indiana,Indiana,IU,84
+indiana-st,Indiana St,INST,282
+iona,Iona,IONA,314
+iowa,Iowa,IOWA,2294
+iowa-state,Iowa State,ISU,66
+iu-columbus,IU Columbus,IUC,130262
+iu-east,IU East,IUE,3138
+iu-indy,IU Indy,IUIN,85
+j-w,J&W,JWU,353
+j-w-nc,J&W (NC),JWNC,3169
+jackson-st,Jackson St,JKST,2296
+jacksonville,Jacksonville,JAX,294
+james-madison,James Madison,JMU,256
+jamestown,Jamestown,UJ,2939
+jarvis-chrstn,Jarvis Chrstn,JVCU,2299
+jax-state,Jax State,JXST,55
+jessup,Jessup,JSP,3078
+john-brown,John Brown,JBU,2301
+john-jay,John Jay,JJC,212
+johnson-c-smth,Johnson C Smth,JCSU,2304
+justice,Justice,JUS,130183
+kansas,Kansas,KU,2305
+kansas-chrstn,Kansas Chrstn,KCC,123410
+kansas-city,Kansas City,KC,140
+kansas-st,Kansas St,KSU,2306
+kcu,KCU,KCU,3077
+kean,Kean,KEAN,2871
+kennesaw-st,Kennesaw St,KENN,338
+kent-state,Kent State,KENT,2309
+kentucky,Kentucky,UK,96
+kentucky-st,Kentucky St,KYSU,2310
+la-christian,LA Christian,LCHR,2347
+la-salle,La Salle,LAS,2325
+la-sierra,La Sierra,LSIU,3167
+la-verne,La Verne,ULV,2318
+lady-of-lake,Lady of Lake,OLLU,3158
+lafayette,Lafayette,LAF,322
+lagrange,LaGrange,LGC,548
+lamar,Lamar,LAM,2320
+lane-college,Lane College,LANE,6371
+lawrence,Lawrence,LAW,268
+le-moyne,Le Moyne,LEM,2330
+lehigh,Lehigh,LEH,2329
+lehman,Lehman,LHMN,130190
+letourneau,LeTourneau,LETU,2326
+lewis-clark,Lewis & Clark,LC,2333
+liberty,Liberty,LIB,2335
+life-pacific,Life Pacific,LPU,109670
+lincoln-ca,Lincoln (CA),LNCA,124946
+lindenwood,Lindenwood,LIN,2815
+lipscomb,Lipscomb,LIP,288
+little-rock,Little Rock,LR,2031
+lmu,LMU,LMU,2351
+lncstr-bible,Lncstr Bible,LBC,123306
+long-beach-st,Long Beach St,LBSU,299
+long-island,Long Island,LIU,112358
+longwood,Longwood,LONG,2344
+loras,Loras,LOR,263
+louisiana,Louisiana,UL,309
+louisiana-tech,Louisiana Tech,LT,2348
+louisville,Louisville,LOU,97
+lourdes,Lourdes,LOUR,109671
+loyola-chicago,Loyola Chicago,LUC,2350
+loyola-md,Loyola MD,L-MD,2352
+lsu,LSU,LSU,99
+lsu-n-orleans,LSU N Orleans,NOLA,2443
+lynchburg,Lynchburg,LYBG,2355
+lyon,Lyon,LYON,2358
+mahattanville,Mahattanville,MNHV,2879
+maine,Maine,ME,311
+maine-augusta,Maine Augusta,UMA,126890
+manhattan,Manhattan,MAN,2363
+manor,Manor,MANR,130196
+mansfield,Mansfield,MNFD,2365
+marist,Marist,MRST,2368
+marquette,Marquette,MARQ,269
+marshall,Marshall,MRSH,276
+mary-baldwin,Mary Baldwin,MBAL,124942
+maryland,Maryland,MD,120
+marywood,Marywood,MWD,2374
+mayville-st,Mayville St,MYSU,561
+mckendree,McKendree,MCK,2816
+mcmurry,McMurry,MCM,241
+mcneese,McNeese,MCN,2377
+mcpherson,McPherson,MCP,562
+md-eastern,MD Eastern,UMES,2379
+me-fort-kent,ME Fort Kent,UMFK,554
+memphis,Memphis,MEM,235
+menlo,Menlo,MNLO,2381
+mercer,Mercer,MER,2382
+merch-marine,Merch Marine,MMA,2383
+mercy,Mercy,MRCY,2384
+mercyhurst,Mercyhurst,MERC,2385
+merrimack,Merrimack,MRMK,2771
+miami,Miami,MIA,2390
+miami-hamilton,Miami Hamilton,MHAM,124809
+miami-midtown,Miami Mid'town,MMID,126972
+miami-oh,Miami OH,M-OH,193
+michigan,Michigan,MICH,130
+michigan-st,Michigan St,MSU,127
+mid-amr-chrstn,Mid Amr Chrstn,MAMC,3126
+mid-atl-chrstn,Mid Atl Chrstn,MATC,108806
+midway,Midway,MIDW,111166
+midwestern-st,Midwestern St,MWSU,2395
+milligan,Milligan,MILG,2397
+millsaps,Millsaps,MLSP,2398
+milwaukee,Milwaukee,MILW,270
+minn-crook,Minn Crook,MNCR,2772
+minnesota,Minnesota,MINN,135
+misericordia,Misericordia,MISE,111902
+miss-valley-st,Miss Valley St,MVSU,2400
+mississippi-st,Mississippi St,MSST,344
+missouri,Missouri,MIZ,142
+missouri-bapt,Missouri Bapt,MOBU,2880
+missouri-so-st,Missouri So St,MSSU,2403
+missouri-st,Missouri St,MOST,2623
+mit,MIT,MIT,109
+mitchell,Mitchell,MITC,108838
+mnhttn-chrstn,Mnhttn Chrstn,MCC,131632
+mobile,Mobile,MOBL,2920
+molloy,Molloy,MLLY,2404
+monmouth,Monmouth,MONM,2405
+montana,Montana,MONT,149
+montana-st,Montana St,MTST,147
+montana-tech,Montana Tech,MTTC,148
+morehead-st,Morehead St,MORE,2413
+morehouse,Morehouse,MRHO,60
+morgan-st,Morgan St,MORG,2415
+morris,Morris,MRRS,571
+mount-marty,Mount Marty,MMU,573
+mount-olive,Mount Olive,UMO,2418
+mount-st-marys,Mount St Marys,MSM,116
+ms-for-women,MS for Women,MUW,126826
+mt-st-mary,Mt St Mary,MSMC,289
+mt-western,MT Western,UMW,2701
+mtsu,MTSU,MTSU,2393
+murray-st,Murray St,MUR,93
+n-arizona,N Arizona,NAU,2464
+n-central-il,N Central (IL),NCC,3071
+n-central-mn,N Central (MN),NCU,121894
+n-colorado,N Colorado,UNCO,2458
+n-dakota-st,N Dakota St,NDSU,2449
+n-greenville,N Greenville,NGU,2822
+n-illinois,N Illinois,NIU,2459
+n-kentucky,N Kentucky,NKU,94
+navy,Navy,NAVY,2426
+nc-a-t,NC A&T,NCAT,2448
+nc-central,NC Central,NCCU,2428
+nc-state,NC State,NCSU,152
+ne-state,NE State,NESU,196
+nebraska,Nebraska,NEB,158
+nevada,Nevada,NEV,2440
+new-college,New College,NCF,128550
+new-hampshire,New Hampshire,UNH,160
+new-haven,New Haven,NHVN,2441
+new-mexico,New Mexico,UNM,167
+new-mexico-st,New Mexico St,NMSU,166
+niagara,Niagara,NIA,315
+nicholls,Nicholls,NICH,2447
+njit,NJIT,NJIT,2885
+nm-highlands,NM Highlands,NMHU,2424
+nobel,Nobel,NOB,130201
+norfolk-st,Norfolk St,NORF,2450
+north-alabama,North Alabama,UNA,2453
+north-carolina,North Carolina,UNC,153
+north-dakota,North Dakota,UND,155
+north-florida,North Florida,UNF,2454
+north-texas,North Texas,UNT,249
+northeastern,Northeastern,NE,111
+northern-iowa,Northern Iowa,UNI,2460
+northern-nm,Northern NM,NNMC,3141
+northern-st,Northern St,NSU,425
+northwest-u,Northwest U,NWWA,2465
+northwestern,Northwestern,NU,77
+northwood,Northwood,NWD,2886
+notre-dame,Notre Dame,ND,87
+notre-dame-md,Notre Dame MD,NDMD,128342
+nw-indian,NW Indian,NWIC,3218
+nwestern-ok,N'Western (OK),NWOK,2823
+nwestern-st,N'Western St,NWST,2466
+oakland,Oakland,OAK,2473
+oakland-city,Oakland City,OCU,2474
+oakwood,Oakwood,OAKW,3083
+occidental,Occidental,OXY,2475
+oglethorpe,Oglethorpe,OGLE,2476
+ohio,Ohio,OHIO,195
+ohio-christian,Ohio Christian,OHCU,3121
+ohio-state,Ohio State,OSU,194
+ohio-wesleyan,Ohio Wesleyan,OWU,2980
+ok-christian,OK Christian,OKCU,589
+oklahoma,Oklahoma,OU,201
+oklahoma-st,Oklahoma St,OKST,197
+old-dominion,Old Dominion,ODU,295
+old-westbury,Old Westbury,OLDW,16231
+ole-miss,Ole Miss,MISS,145
+olivet,Olivet,UOO,354
+omaha,Omaha,OMA,2437
+oral-roberts,Oral Roberts,ORU,198
+oregon,Oregon,ORE,2483
+oregon-st,Oregon St,ORST,204
+ottawa-az,Ottawa (AZ),OUAZ,111254
+ozark-chrstn,Ozark Chrstn,OCC,127162
+pac-lutheran,Pac Lutheran,PCLT,2486
+pacific,Pacific,PAC,279
+pacific-union,Pacific Union,PUC,594
+paine,Paine,PANE,2488
+park-u-gilbert,Park U Gilbert,PUGB,123350
+paul-quinn,Paul Quinn,PQC,2491
+paul-smiths,Paul Smith's,PLSM,131638
+penn,Penn,PENN,219
+penn-state,Penn State,PSU,213
+pensacola-chrs,Pensacola Chrs,PCC,3173
+pepperdine,Pepperdine,PEPP,2492
+peru-state,Peru State,PSC,596
+pfeiffer,Pfeiffer,PFEI,2945
+piedmont,Piedmont,PDMT,2496
+pitt,Pitt,PITT,221
+pitt-greensbrg,Pitt-Greensbrg,PITG,126821
+plattsburgh,Plattsburgh,PLAT,177
+point,Point,PONT,2932
+portland,Portland,PORT,2501
+portland-st,Portland St,PRST,2502
+prairie-view,Prairie View,PV,2504
+presbyterian,Presbyterian,PRES,2506
+princeton,Princeton,PRIN,163
+principia,Principia,PRCP,131584
+providence,Providence,PROV,2507
+psu-abington,PSU Abington,PSAB,3183
+psu-behrend,PSU Behrend,PSBH,2944
+psu-brandywine,PSU Brandywine,PSBW,111199
+psu-hazleton,PSU Hazleton,PSHZ,131642
+psu-new-kens,PSU New Kens,PSNK,126910
+psu-shenango,PSU Shenango,PSSH,130195
+psu-york,PSU York,PSUY,112706
+puget-sound,Puget Sound,PUG,2508
+purdue,Purdue,PUR,2509
+purdue-fw,Purdue FW,PFW,2870
+queens,Queens,QUC,2511
+quinnipiac,Quinnipiac,QUIN,2514
+radford,Radford,RAD,2515
+randolph,Randolph,RDPH,3153
+redlands,Redlands,REDL,29
+regent,Regent,RGNT,111926
+regis-college,Regis College,RGIS,2517
+regis-u,Regis U,REGU,2518
+reinhardt,Reinhardt,RHDT,2890
+rhode-island,Rhode Island,URI,227
+rhodes,Rhodes,RHDS,2519
+rice,Rice,RICE,242
+richmond,Richmond,RICH,257
+rider,Rider,RID,2520
+ripon,Ripon,RIP,2891
+rit,RIT,RIT,178
+rivier,Rivier,RIVI,111913
+robert-morris,Robert Morris,RMU,2523
+roberts-wslyn,Roberts Wslyn,RWC,128531
+rockford,Rockford,RFU,2524
+rosemont,Rosemont,ROSE,465
+rowan,Rowan,ROW,2827
+rust,Rust,RUST,2892
+rutgers,Rutgers,RUTG,164
+rutgers-camden,Rutgers-Camden,RUC,370
+s-arkansas,S Arkansas,SAR,2568
+s-dakota-st,S Dakota St,SDST,2571
+s-illinois,S Illinois,SIU,79
+s-indiana,S Indiana,USI,88
+s-virginia,S Virginia,SOVA,2896
+s-wesleyan,S Wesleyan,SWES,2576
+sacramento-st,Sacramento St,SAC,16
+sacred-heart,Sacred Heart,SHU,2529
+saint-francis,Saint Francis,SFPA,2598
+saint-josephs,Saint Joseph's,JOES,2603
+saint-leo,Saint Leo,STL,2605
+saint-louis,Saint Louis,SLU,139
+saint-marys,Saint Mary's,SMC,2608
+saint-peters,Saint Peter's,SPU,2612
+saint-xavier,Saint Xavier,STX,2615
+salishkootenai,SalishKootenai,SKC,131858
+salve-regina,Salve Regina,SALV,2776
+sam-houston,Sam Houston,SHSU,2534
+samford,Samford,SAM,2535
+san-diego,San Diego,USD,301
+san-diego-st,San Diego St,SDSU,21
+san-fran-st,San Fran St,SFST,22
+san-francisco,San Francisco,SF,2539
+san-jose-st,San José St,SJSU,23
+santa-barbara,Santa Barbara,UCSB,2540
+santa-clara,Santa Clara,SCU,2541
+sarah-lawrence,Sarah Lawrence,SLC,108862
+sc-state,SC State,SCST,2569
+sc-upstate,SC Upstate,UPST,2908
+schreiner,Schreiner,SCHR,2544
+sci-arts-ok,Sci & Arts OK,SAOK,608
+se-louisiana,SE Louisiana,SELA,2545
+se-missouri,SE Missouri,SEMO,2546
+seattle-u,Seattle U,SEA,2547
+seton-hall,Seton Hall,HALL,2550
+sf-austin,SF Austin,SFA,2617
+shaw,Shaw,SHAW,2551
+shenandoah,Shenandoah,SHEN,2828
+siena,Siena,SIE,2561
+siena-heights,Siena Heights,SHTU,2562
+simpson-ca,Simpson (CA),SUCA,612
+simpson-ia,Simpson (IA),SCIA,2564
+siue,SIUE,SIUE,2565
+smu,SMU,SMU,2567
+south-alabama,South Alabama,USA,6
+south-carolina,South Carolina,SC,2579
+south-dakota,South Dakota,SDAK,233
+south-florida,South Florida,USF,58
+southern,Southern,SOU,2582
+southern-miss,Southern Miss,USM,2572
+southern-no,Southern NO,SUNO,2573
+southern-utah,Southern Utah,SUU,253
+southwest,Southwest,USW,3154
+spring-hill,Spring Hill,SPRH,2590
+spurgeon,Spurgeon,SPGN,125330
+st-ambrose,St Ambrose,STAM,2591
+st-bonaventure,St Bonaventure,SBU,179
+st-elizabeth,St Elizabeth,STE,66786
+st-francis-il,St Francis IL,SFIL,2595
+st-john-fisher,St John Fisher,STJF,374
+st-johns,St John's,SJU,2599
+st-johns-mn,St Johns (MN),STJM,2600
+st-joseph-bkn,St Joseph BKN,SJBK,2990
+st-josephs-li,St Joseph's LI,SJLI,3196
+st-marys,St Mary's,SMWC,126824
+st-marys-md,St Mary's (MD),SMMD,117
+st-scholastica,St Scholastica,CSS,375
+st-thomas,St Thomas,STMN,2900
+st-thomas-tx,St Thomas TX,STTX,3170
+stanford,Stanford,STAN,24
+stanton,Stanton,STN,128501
+stetson,Stetson,STET,56
+stonehill,Stonehill,STO,284
+stony-brook,Stony Brook,STBK,2619
+suny-canton,SUNY Canton,NYCA,111947
+suny-coble,SUNY Coble,NYCB,3156
+suny-delhi,SUNY Delhi,SNYD,126848
+suny-maritime,SUNY Maritime,NYMT,2951
+suny-oneonta,SUNY Oneonta,SNYO,355
+sw-adventist,SW Adventist,SWA,2903
+sw-christian-u,SW Christian U,SWCU,3238
+syracuse,Syracuse,SYR,183
+tarleton-st,Tarleton St,TAR,2627
+tcu,TCU,TCU,2628
+temple,Temple,TEM,218
+tennessee,Tennessee,TENN,2633
+tennessee-st,Tennessee St,TNST,2634
+tennessee-tech,Tennessee Tech,TNTC,2635
+texas,Texas,TEX,251
+texas-a-m,Texas A&M,TA&M,245
+texas-a-m-cc,Texas A&M-CC,AMCC,357
+texas-a-m-sa,Texas A&M-SA,TASA,130174
+texas-lutheran,Texas Lutheran,TXLU,2639
+texas-southern,Texas Southern,TXSO,2640
+texas-st,Texas St,TXST,326
+texas-tech,Texas Tech,TTU,2641
+the-citadel,The Citadel,CIT,2643
+thiel,Thiel,THI,2644
+thomas-coll,Thomas Coll,THMC,2645
+tiffin,Tiffin,TIFF,2838
+tn-wesleyan,TN Wesleyan,TWU,2632
+toccoa-falls,Toccoa Falls,TOCC,2648
+toledo,Toledo,TOL,2649
+tougaloo,Tougaloo,TOUG,2650
+towson,Towson,TOW,119
+trinity-chrstn,Trinity Chrstn,TRCC,2652
+trinity-co-jax,Trinity Co Jax,TCJ,3174
+trinity-fl,Trinity (FL),TCFL,3155
+trinity-tx,Trinity (TX),TUTX,386
+troy,Troy,TROY,2653
+truett-mccnnll,Truett McCnnll,TMCN,3245
+tulane,Tulane,TULN,2655
+tulsa,Tulsa,TLSA,202
+tusculum,Tusculum,TUSC,2839
+uab,UAB,UAB,5
+ualbany,UAlbany,UALB,399
+uc-col-springs,UC Col Springs,UCCS,2145
+uc-davis,UC Davis,UCD,302
+uc-irvine,UC Irvine,UCI,300
+uc-merced,UC Merced,UCME,3185
+uc-riverside,UC Riverside,UCR,27
+uc-san-diego,UC San Diego,UCSD,28
+uc-santa-cruz,UC Santa Cruz,UCSC,2662
+ucf,UCF,UCF,2116
+ucla,UCLA,UCLA,26
+uconn,UConn,CONN,41
+uhsp,UHSP,UHSP,112686
+uic,UIC,UIC,82
+ul-monroe,UL Monroe,ULM,2433
+umass,UMass,MASS,113
+umass-boston,UMass Boston,MBOS,2660
+umass-lowell,UMass Lowell,UML,2349
+umbc,UMBC,UMBC,2378
+unc-asheville,UNC Asheville,UNCA,2427
+unc-greensboro,UNC Greensboro,UNCG,2430
+unc-wilmington,UNC Wilmington,UNCW,350
+union-ky,Union (KY),UNKY,2841
+unlv,UNLV,UNLV,2439
+unt-dallas,UNT Dallas,UNTD,126794
+usc,USC,USC,30
+ut-arlington,UT Arlington,UTA,250
+ut-martin,UT Martin,UTM,2630
+ut-prmian-basn,UT Prmian Basn,UTPB,3081
+ut-rio-grande,UT Rio Grande,RGV,292
+ut-southern,UT Southern,UTSO,2370
+utah,Utah,UTAH,254
+utah-state,Utah State,USU,328
+utah-tech,Utah Tech,UTU,3101
+utah-valley,Utah Valley,UVU,3084
+utep,UTEP,UTEP,2638
+utsa,UTSA,UTSA,2636
+va-lynchburg,VA Lynchburg,VUL,3229
+valley-forge,Valley Forge,UVF,110414
+valparaiso,Valparaiso,VAL,2674
+vanderbilt,Vanderbilt,VAN,238
+vassar,Vassar,VC,185
+vcu,VCU,VCU,2670
+vermont,Vermont,UVM,261
+villanova,Villanova,VILL,222
+virginia,Virginia,UVA,258
+virginia-st,Virginia St,VSU,330
+virginia-tech,Virginia Tech,VT,259
+vmi,VMI,VMI,2678
+voorhees,Voorhees,VRHS,2679
+vtsu-johnson,VTSU Johnson,VTSJ,126751
+vtsu-lyndon,VTSU Lyndon,VTSL,551
+w-carolina,W Carolina,WCU,2717
+w-illinois,W Illinois,WIU,2710
+w-michigan,W Michigan,WMU,2711
+w-new-england,W New England,WNE,7933
+wagner,Wagner,WAG,2681
+wake-forest,Wake Forest,WAKE,154
+warner-pacific,Warner Pacific,WPAC,2952
+warren-wilson,Warren Wilson,WNWL,2684
+wash-adventist,Wash Adventist,WAU,50024
+wash-and-lee,Wash and Lee,W&L,2688
+wash-coll-md,Wash Coll (MD),WCMD,2689
+washington,Washington,WASH,264
+washington-st,Washington St,WSU,265
+waynesburg,Waynesburg,WAYN,2845
+weber-st,Weber St,WEB,2692
+webster,Webster,WEBS,2693
+west-coast,West Coast,WCBC,110418
+west-georgia,West Georgia,WGA,2698
+west-virginia,West Virginia,WVU,277
+western-ky,Western KY,WKU,98
+western-nm,Western NM,WNMU,2703
+westminster-ut,Westminster UT,WUUT,224
+whitman,Whitman,WHMN,2720
+whittier,Whittier,WHTR,2850
+wichita-st,Wichita St,WICH,2724
+widener,Widener,WIDE,2725
+will-peace,Will Peace,WPEA,108807
+willamette,Willamette,WLMT,2930
+william-carey,William Carey,WILC,2730
+william-mary,William & Mary,W&M,2729
+wilmington-de,Wilmington DE,WUDE,2732
+wilms-baptist,Wilms Baptist,WBU,2981
+wilson,Wilson,WLSN,111914
+winthrop,Winthrop,WIN,2737
+wisconsin,Wisconsin,WIS,275
+wofford,Wofford,WOF,2747
+worcester-st,Worcester St,WORC,402
+wright-st,Wright St,WRST,2750
+wv-wesleyan,WV Wesleyan,WVWC,455
+wvu-tech,WVU Tech,WVUT,2706
+wyoming,Wyoming,WYO,2751
+xavier,Xavier,XAV,2752
+yale,Yale,YALE,43
+york-ne,York (NE),YUNE,109998
+youngstown-st,Youngstown St,YSU,2754

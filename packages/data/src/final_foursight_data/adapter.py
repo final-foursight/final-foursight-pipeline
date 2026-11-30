@@ -17,7 +17,7 @@ from dataclasses import dataclass, field
 from datetime import datetime
 from typing import Any, ClassVar
 
-from final_foursight_schemas import Game, Sport, Team
+from final_foursight_schemas import Conference, ConferenceMembership, Game, Sport, Team
 
 
 @dataclass(frozen=True)
@@ -62,10 +62,14 @@ class NormalizedBatch:
     Attributes:
         teams: Canonical teams found in the payload.
         games: Canonical games found in the payload.
+        conferences: Canonical conferences found in the payload.
+        memberships: Which conference each team was in, by season.
     """
 
     teams: tuple[Team, ...] = ()
     games: tuple[Game, ...] = ()
+    conferences: tuple[Conference, ...] = ()
+    memberships: tuple[ConferenceMembership, ...] = ()
 
 
 class SourceAdapter(ABC):

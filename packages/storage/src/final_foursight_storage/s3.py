@@ -36,9 +36,13 @@ class S3Client(Protocol):
         *,
         Bucket: str,  # noqa: N803
         Prefix: str,  # noqa: N803
-        ContinuationToken: str = "",  # noqa: N803
+        ContinuationToken: str | None = None,  # noqa: N803
     ) -> dict[str, Any]:
-        """List one page of objects, continuing from a token if given."""
+        """List one page of objects, continuing from a token if given.
+
+        The token must be left out on the first page: R2 and S3 reject an
+        empty one.
+        """
         ...
 
 
@@ -169,8 +173,14 @@ class S3Storage(Storage):
         token: str | None = None
         while True:
             # Each page holds at most 1000 keys, so follow the token.
-            page = self.client.list_objects_v2(
-                Bucket=self.bucket, Prefix=search, ContinuationToken=token or ""
+            # The token is left out of the first request, because an empty
+            # token is rejected as invalid by R2.
+            page = (
+                self.client.list_objects_v2(
+                    Bucket=self.bucket, Prefix=search, ContinuationToken=token
+                )
+                if token
+                else self.client.list_objects_v2(Bucket=self.bucket, Prefix=search)
             )
             keys.extend(item["Key"][strip:] for item in page.get("Contents", []))
             if not page.get("IsTruncated"):

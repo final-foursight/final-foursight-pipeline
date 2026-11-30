@@ -5,11 +5,13 @@ import json
 from datetime import UTC, date, datetime
 from http.client import IncompleteRead
 from pathlib import Path
+from typing import Any
 from urllib.error import HTTPError, URLError
 
 import pytest
 
 from final_foursight_data.espn import (
+    GROUPS,
     SCOREBOARD,
     SCOREBOARD_LIMIT,
     SEASON,
@@ -20,6 +22,8 @@ from final_foursight_data.espn_ingest import (
     DEFAULT_REFETCH_DAYS,
     SeasonResult,
     ensure_season,
+    expected_stamps,
+    ingest_groups,
     ingest_season,
     main,
     make_adapter,
@@ -34,6 +38,11 @@ from final_foursight_storage import LocalStorage
 FIXTURES = Path(__file__).parent.parent / "fixtures"
 FIXED_NOW = datetime(2026, 11, 30, 12, 0, tzinfo=UTC)
 LONG_AFTER = date(2030, 1, 1)
+
+
+def load_fixture(name: str) -> dict[str, Any]:
+    """Read a recorded JSON response."""
+    return dict(json.loads((FIXTURES / name).read_text()))
 
 
 class FakeEspn:
@@ -56,6 +65,8 @@ class FakeEspn:
                 item["endDate"] = f"{last}T06:59Z"
         self.season = season
         self.scoreboard = (FIXTURES / "espn_scoreboard_regular_2025.json").read_bytes()
+        self.groups = load_fixture("espn_groups_children_2025.json")
+        self.group = load_fixture("espn_group_2025.json")
         self.failing: set[str] = set()
         self.raising: Exception | None = None
         self.urls: list[str] = []
@@ -63,6 +74,11 @@ class FakeEspn:
     def __call__(self, url: str, limiter: RateLimiter) -> bytes:
         """Return the body for a URL, or raise as ESPN would."""
         self.urls.append(url)
+        if url.endswith("/children?limit=100"):
+            return json.dumps(self.groups).encode()
+        if "/groups/" in url:
+            group_id = url.rsplit("/", 1)[1]
+            return json.dumps({**self.group, "id": group_id}).encode()
         if "/seasons/" in url:
             return json.dumps(self.season).encode()
         if self.raising:
@@ -70,6 +86,10 @@ class FakeEspn:
         if any(f"dates={stamp}" in url for stamp in self.failing):
             raise HTTPError(url, 504, "Gateway Timeout", None, None)  # type: ignore[arg-type]
         return self.scoreboard
+
+    def group_urls(self) -> list[str]:
+        """The single-conference URLs requested so far."""
+        return [u for u in self.urls if "/groups/" in u and "/children" not in u]
 
     def scoreboard_urls(self) -> list[str]:
         """The scoreboard URLs requested so far."""
@@ -347,6 +367,161 @@ def test_damaged_cached_season_is_fetched_again(tmp_path: Path, damage: bytes) -
     record = ensure_season(adapter, store, Sport.MBB, 2025, LONG_AFTER)
     assert record == fake.season
     assert read_raw(store, key) == fake.season
+
+
+def test_groups_are_stored_once_and_resumed(tmp_path: Path) -> None:
+    """The conference list and each conference are fetched once, then skipped."""
+    store = LocalStorage(tmp_path)
+    fake = FakeEspn()
+    adapter = EspnAdapter(opener=fake, now=lambda: FIXED_NOW)
+    first = ingest_groups(Sport.MBB, 2025, store, adapter)
+    assert len(first.stored) == 32
+    assert first.stored[0] == "groups"
+    assert len(fake.group_urls()) == 31
+    listing = read_raw(store, raw_key(Sport.MBB, GROUPS, 2025, "children"))
+    assert len(listing["items"]) == 31
+    assert read_raw(store, raw_key(Sport.MBB, GROUPS, 2025, "7"))["id"] == "7"
+    again = ingest_groups(Sport.MBB, 2025, store, adapter)
+    assert again.stored == []
+    assert len(again.skipped) == 32
+    assert len(fake.group_urls()) == 31
+
+
+def test_failed_group_is_recorded_and_the_rest_continue(tmp_path: Path) -> None:
+    """One conference that cannot be fetched does not lose the others."""
+    store = LocalStorage(tmp_path)
+    fake = FakeEspn()
+    real = fake.__call__
+
+    def flaky(url: str, limiter: RateLimiter) -> bytes:
+        if url.endswith("/groups/7"):
+            raise TimeoutError("timed out")
+        return real(url, limiter)
+
+    adapter = EspnAdapter(opener=flaky, now=lambda: FIXED_NOW)
+    result = ingest_groups(Sport.MBB, 2025, store, adapter)
+    assert list(result.failed) == ["7"]
+    assert len(result.stored) == 31
+    assert not store.exists(raw_key(Sport.MBB, GROUPS, 2025, "7"))
+
+
+def test_failed_group_list_is_recorded(tmp_path: Path) -> None:
+    """If the conference list cannot be fetched, nothing else is attempted."""
+    requested: list[str] = []
+
+    def down(url: str, limiter: RateLimiter) -> bytes:
+        requested.append(url)
+        raise URLError("down")
+
+    adapter = EspnAdapter(opener=down, now=lambda: FIXED_NOW)
+    result = ingest_groups(Sport.MBB, 2025, LocalStorage(tmp_path), adapter)
+    assert list(result.failed) == ["groups"]
+    assert len(requested) == 1
+    assert requested[0].endswith("/children?limit=100")
+
+
+def test_a_conference_list_without_items_is_not_cached(tmp_path: Path) -> None:
+    """A malformed list is a failure and is fetched again next time."""
+    fake = FakeEspn()
+    fake.groups = {"count": 0}
+    store = LocalStorage(tmp_path)
+    adapter = EspnAdapter(opener=fake, now=lambda: FIXED_NOW)
+    result = ingest_groups(Sport.MBB, 2025, store, adapter)
+    assert list(result.failed) == ["groups"]
+    assert not store.exists(raw_key(Sport.MBB, GROUPS, 2025, "children"))
+
+
+def test_a_group_with_the_wrong_id_is_not_cached(tmp_path: Path) -> None:
+    """ESPN answering for another conference is a failure, not stored data."""
+    fake = FakeEspn()
+    real = fake.__call__
+
+    def wrong(url: str, limiter: RateLimiter) -> bytes:
+        if url.endswith("/groups/7"):
+            return json.dumps({"id": "99"}).encode()
+        return real(url, limiter)
+
+    store = LocalStorage(tmp_path)
+    adapter = EspnAdapter(opener=wrong, now=lambda: FIXED_NOW)
+    result = ingest_groups(Sport.MBB, 2025, store, adapter)
+    assert list(result.failed) == ["7"]
+    assert not store.exists(raw_key(Sport.MBB, GROUPS, 2025, "7"))
+
+
+def test_a_block_on_groups_stops_the_run(tmp_path: Path) -> None:
+    """A 403 or 429 while fetching conferences is fatal, as for scoreboards."""
+    fake = FakeEspn()
+    fake.raising = None
+
+    def blocked(url: str, limiter: RateLimiter) -> bytes:
+        raise HardStopError("429")
+
+    adapter = EspnAdapter(opener=blocked, now=lambda: FIXED_NOW)
+    with pytest.raises(HardStopError):
+        ingest_groups(Sport.MBB, 2025, LocalStorage(tmp_path), adapter)
+
+
+def test_a_list_item_without_a_link_is_not_cached(tmp_path: Path) -> None:
+    """A list entry with no `$ref` makes the whole list unusable."""
+    fake = FakeEspn()
+    fake.groups = {"items": [{"name": "no link"}]}
+    store = LocalStorage(tmp_path)
+    adapter = EspnAdapter(opener=fake, now=lambda: FIXED_NOW)
+    result = ingest_groups(Sport.MBB, 2025, store, adapter)
+    assert list(result.failed) == ["groups"]
+    assert not store.exists(raw_key(Sport.MBB, GROUPS, 2025, "children"))
+
+
+def test_a_damaged_stored_list_or_group_is_fetched_again(tmp_path: Path) -> None:
+    """Stored copies are checked like fresh ones, and replaced if unusable."""
+    store = LocalStorage(tmp_path)
+    fake = FakeEspn()
+    adapter = EspnAdapter(opener=fake, now=lambda: FIXED_NOW)
+    ingest_groups(Sport.MBB, 2025, store, adapter)
+    listing_key = raw_key(Sport.MBB, GROUPS, 2025, "children")
+    group_key = raw_key(Sport.MBB, GROUPS, 2025, "7")
+    store.write(listing_key, gzip.compress(b'{"items": "oops"}'))
+    store.write(group_key, gzip.compress(b'{"id": "99"}'))
+    other_key = raw_key(Sport.MBB, GROUPS, 2025, "8")
+    store.write(other_key, b"not gzip at all")
+    again = ingest_groups(Sport.MBB, 2025, store, adapter)
+    assert set(again.stored) == {"groups", "7", "8"}
+    assert read_raw(store, other_key)["id"] == "8"
+    assert read_raw(store, group_key)["id"] == "7"
+    assert len(read_raw(store, listing_key)["items"]) == 31
+
+
+def test_expected_stamps_stop_at_today(tmp_path: Path) -> None:
+    """Dates after today are not expected, and the season resource is needed."""
+    store = LocalStorage(tmp_path)
+    with pytest.raises(ValueError, match="no stored season resource"):
+        expected_stamps(store, Sport.MBB, 2025, LONG_AFTER)
+    fake = FakeEspn()
+    adapter = EspnAdapter(opener=fake, now=lambda: FIXED_NOW)
+    ensure_season(adapter, store, Sport.MBB, 2025, LONG_AFTER)
+    assert expected_stamps(store, Sport.MBB, 2025, LONG_AFTER) == [
+        "20250102",
+        "20250103",
+        "20250104",
+    ]
+    assert expected_stamps(store, Sport.MBB, 2025, date(2025, 1, 3)) == [
+        "20250102",
+        "20250103",
+    ]
+
+
+def test_a_block_on_one_group_stops_the_run(tmp_path: Path) -> None:
+    """A block after the list was fetched still stops the run at once."""
+    fake = FakeEspn()
+
+    def blocks_groups(url: str, limiter: RateLimiter) -> bytes:
+        if url.endswith("/groups/1"):
+            raise HardStopError("429")
+        return fake(url, limiter)
+
+    adapter = EspnAdapter(opener=blocks_groups, now=lambda: FIXED_NOW)
+    with pytest.raises(HardStopError):
+        ingest_groups(Sport.MBB, 2025, LocalStorage(tmp_path), adapter)
 
 
 def test_unusable_season_is_not_cached(tmp_path: Path) -> None:

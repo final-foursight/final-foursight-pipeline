@@ -1,0 +1,28 @@
+{
+ "$ref": "http://sports.core.api.espn.com/v2/sports/basketball/leagues/mens-college-basketball/seasons/2025/types/2/groups/1?lang=en&region=us",
+ "uid": "s:40~l:41~g:1",
+ "id": "1",
+ "name": "America East Conference",
+ "abbreviation": "aeast",
+ "shortName": "Am. East",
+ "midsizeName": "America East",
+ "season": {
+  "$ref": "http://sports.core.api.espn.com/v2/sports/basketball/leagues/mens-college-basketball/seasons/2025?lang=en&region=us"
+ },
+ "parent": {
+  "$ref": "http://sports.core.api.espn.com/v2/sports/basketball/leagues/mens-college-basketball/seasons/2025/types/2/groups/50?lang=en&region=us"
+ },
+ "standings": {
+  "$ref": "http://sports.core.api.espn.com/v2/sports/basketball/leagues/mens-college-basketball/seasons/2025/types/2/groups/1/standings?lang=en&region=us"
+ },
+ "isConference": true,
+ "logos": [
+  {
+   "href": "https://a.espncdn.com/i/teamlogos/ncaa_conf/500/america_east.png"
+  }
+ ],
+ "slug": "america-east-conference",
+ "teams": {
+  "$ref": "http://sports.core.api.espn.com/v2/sports/basketball/leagues/mens-college-basketball/seasons/2025/types/2/groups/1/teams?lang=en&region=us"
+ }
+}

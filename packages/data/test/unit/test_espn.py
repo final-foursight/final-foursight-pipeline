@@ -7,14 +7,16 @@ from typing import Any
 
 import pytest
 
-from final_foursight_data.adapter import FetchRequest, RawPayload
+from final_foursight_data.adapter import FetchRequest, NormalizedBatch, RawPayload
 from final_foursight_data.espn import (
+    GROUP,
     SCOREBOARD,
     SCOREBOARD_LIMIT,
     SEASON,
     EspnAdapter,
     TruncatedResponseError,
 )
+from final_foursight_data.identity import IdentityRow
 from final_foursight_data.rate_limit import RateLimiter
 from final_foursight_schemas import Sport
 
@@ -68,6 +70,22 @@ def test_url_rejects_a_date_that_is_not_eight_digits(date: str) -> None:
     """A date cannot smuggle in query parameters."""
     with pytest.raises(ValueError, match="date"):
         EspnAdapter.url(scoreboard_request(date))
+
+
+def test_group_urls() -> None:
+    """The conference list and one conference are core API requests."""
+    listing = EspnAdapter.url(FetchRequest(Sport.MBB, 2025, "groups"))
+    assert listing.endswith("/seasons/2025/types/2/groups/50/children?limit=100")
+    one = EspnAdapter.url(FetchRequest(Sport.MBB, 2025, "group", {"group_id": "21"}))
+    assert one.endswith("/seasons/2025/types/2/groups/21")
+
+
+@pytest.mark.parametrize("group_id", ["", "7/children", "x"])
+def test_group_url_needs_a_numeric_id(group_id: str) -> None:
+    """A group id cannot add path segments."""
+    request = FetchRequest(Sport.MBB, 2025, "group", {"group_id": group_id})
+    with pytest.raises(ValueError, match="group_id"):
+        EspnAdapter.url(request)
 
 
 def test_url_rejects_an_impossible_calendar_date() -> None:
@@ -161,7 +179,62 @@ def test_parse_season_returns_one_record() -> None:
     assert [r["year"] for r in records] == [2025]
 
 
-def test_normalize_is_not_built_yet() -> None:
-    """Normalization says so plainly instead of returning nothing."""
-    with pytest.raises(NotImplementedError, match="waits on"):
-        EspnAdapter().normalize([], scoreboard_request())
+def test_normalize_scoreboard_uses_the_identity_files(
+    monkeypatch: pytest.MonkeyPatch,
+    team_rows: dict[str, IdentityRow],
+    conference_rows: dict[str, IdentityRow],
+) -> None:
+    """The adapter maps a scoreboard through the reviewed identity files."""
+    rows = {"teams": team_rows, "conferences": conference_rows}
+    monkeypatch.setattr(
+        "final_foursight_data.espn.load_identity", lambda sport, kind: rows[kind]
+    )
+    payload = payload_of(
+        recorded("espn_scoreboard_regular_2025.json"), scoreboard_request("20250104")
+    )
+    adapter = EspnAdapter()
+    batch = adapter.normalize(adapter.parse(payload), payload.request)
+    assert len(batch.games) == 3
+    assert len(batch.memberships) == 6
+    team_ids = {row.our_id for row in team_rows.values()}
+    conference_ids = {row.our_id for row in conference_rows.values()}
+    assert {t.team_id for t in batch.teams} <= team_ids
+    assert {g.home_team_id for g in batch.games} <= team_ids
+    assert {g.away_team_id for g in batch.games} <= team_ids
+    assert {m.conference_id for m in batch.memberships} <= conference_ids
+    assert all(g.game_id.startswith("mbb-") for g in batch.games)
+
+
+def test_normalize_group_gives_a_conference(monkeypatch: pytest.MonkeyPatch) -> None:
+    """A conference group becomes a conference."""
+    rows = {"7": IdentityRow("big-ten", "Big Ten", "B10", "7")}
+    monkeypatch.setattr(
+        "final_foursight_data.espn.load_identity", lambda sport, kind: rows
+    )
+    request = FetchRequest(Sport.MBB, 2025, GROUP, {"group_id": "7"})
+    batch = EspnAdapter().normalize([{"id": "7"}], request)
+    assert [c.conference_id for c in batch.conferences] == ["big-ten"]
+
+
+def test_normalize_other_resources_is_empty() -> None:
+    """A season resource holds nothing canonical."""
+    batch = EspnAdapter().normalize([{}], FetchRequest(Sport.MBB, 2025, SEASON))
+    assert batch == NormalizedBatch()
+
+
+@pytest.mark.parametrize(
+    "bad",
+    [
+        {"competitions": [{"competitors": [{}]}]},
+        {"competitions": [{"competitors": [{"team": {}}]}]},
+        {"competitions": [{"competitors": "none"}]},
+        {"competitions": ["not a competition"]},
+    ],
+)
+def test_parse_skips_events_without_usable_competitors(bad: dict[str, Any]) -> None:
+    """An event whose teams cannot be read is dropped like any placeholder."""
+    body = recorded("espn_scoreboard_first_four_2025.json")
+    originals = list(body["events"])
+    body["events"].append({"id": "9", "season": {"type": 2}, **bad})
+    events = EspnAdapter().parse(payload_of(body, scoreboard_request()))
+    assert events == originals
