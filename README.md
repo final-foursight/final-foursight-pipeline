@@ -12,14 +12,59 @@ Ingestion, features, models and simulation for final-foursight, a men's college 
 
 ## Status
 
-Milestone 0, foundations. Two packages exist so far:
+Milestone 1, the data layer. Three packages exist:
 
 | Package | Purpose |
 |---|---|
-| `schemas` | Sport identifiers and the canonical `Team` and `Game` records. Depends on no other package. |
-| `data` | The source adapter interface and the rate limiter. No sources are implemented yet. |
+| `schemas` | Sport identifiers, the canonical records (`Team`, `Conference`, `ConferenceMembership`, `TournamentEntry`, `Game`) and the Parquet table layouts. Depends on no other package. |
+| `storage` | One `Storage` interface (`read`, `write`, `delete`, `exists`, `list_keys`) over a local folder or an S3-compatible store such as Cloudflare R2, plus DuckDB reading and writing of Parquet. Depends on no other package. |
+| `data` | Source adapters, the ingestion jobs, team and conference identity files, and the canonical build. May import `schemas` and `storage`. |
 
 `features`, `models` and `sim` are added when real code needs them. The import rules in `pyproject.toml` are extended at the same time.
+
+Not built yet: tournament fields and seeds (Wikipedia), the cross-source validation report, quadrants and WAB, historical NET, and backfill of older seasons.
+
+## Jobs
+
+Every job is a command-line entry point. Run them with `uv run <command>`, and add `--env-file .env` to use your own storage settings.
+
+| Command | What it does |
+|---|---|
+| `ingest-net --sport mbb` | Stores the current NET rankings as received, once per published date. Scheduled daily by `net-snapshot.yml`. |
+| `ingest-espn --sport mbb --season 2026` | Stores one gzipped ESPN scoreboard per date and the season's conferences. Resumable. A 403 or 429 stops the run. Run by hand or with `espn-ingest.yml`. |
+| `draft-identity --sport mbb --season 2026 --kind teams` | Prints proposed identity rows for teams (or `conferences`) the identity files do not know yet. Changes no file. |
+| `normalize-espn --sport mbb --season 2026` | Builds the canonical Parquet tables for a season from the stored raw data. |
+
+Exit codes for the ingest jobs: 0 success, 1 unexpected response, 2 blocked by the source, 3 some dates failed and can be retried.
+
+## Storage and layout
+
+Set `FOURSIGHT_STORAGE_URL` to a path, a `file://` URL or `s3://bucket/prefix`. Unset means `./data`. For R2 also set `FOURSIGHT_S3_ENDPOINT_URL`, `AWS_ACCESS_KEY_ID` and `AWS_SECRET_ACCESS_KEY`. See `.env.example`, and never commit `.env`.
+
+| Area | Key layout |
+|---|---|
+| Raw | `raw/{sport}/{source}/{resource}/{season}/{name}` |
+| Canonical | `canonical/{sport}/{table}/season={season}/part-0.parquet` |
+
+A season is the year it ends in, so 2026 is 2025-26. A refresh of a stored raw file needs permission to delete objects, and a first write does not.
+
+## Team and conference identity
+
+`data/src/final_foursight_data/identity/` holds `mbb_teams.csv` and `mbb_conferences.csv`. Each row maps a source's id to our own permanent slug, such as `duke` or `big-ten`. These files are the source of truth for ids. Normalizing stops and lists every id that is not in them, so a new team or conference is always a reviewed addition. Slugs never change once merged.
+
+Conference membership is stored per team per season, so realignment is history. Games against teams that are not in Division I are kept, and such a team simply has no membership for the season.
+
+Planned: a long-format mapping file (`team_id, source, source_key`) so that other sources, which name teams differently, map to the same slugs.
+
+## Workflows
+
+| Workflow | Trigger | Notes |
+|---|---|---|
+| `ci.yml` | pull requests and `main` | Lint, types, import rules, tests with coverage, security, lockfile. |
+| `net-snapshot.yml` | daily and manual | Needs the storage secrets. |
+| `espn-ingest.yml` | manual, with a season input | Runs only from `main`, queues per season, fails if the storage URL is empty. |
+
+`actions/checkout` and `astral-sh/setup-uv` are pinned to commit SHAs, and Dependabot updates them.
 
 ## Development
 
