@@ -3,6 +3,7 @@
 import gzip
 import json
 from datetime import UTC, date, datetime
+from http.client import IncompleteRead
 from pathlib import Path
 from urllib.error import HTTPError, URLError
 
@@ -265,6 +266,63 @@ def test_timeout_is_a_failed_date(tmp_path: Path) -> None:
     assert sorted(result.failed) == ["20250102", "20250103", "20250104"]
 
 
+def test_cut_short_body_is_a_failed_date(tmp_path: Path) -> None:
+    """A body closed before its full length is retried, not fatal."""
+    fake = FakeEspn()
+    fake.raising = IncompleteRead(b"partial", 100)
+    result = run(LocalStorage(tmp_path), fake)
+    assert sorted(result.failed) == ["20250102", "20250103", "20250104"]
+
+
+def test_season_is_fetched_again_while_in_progress(tmp_path: Path) -> None:
+    """A season whose postseason has not ended may change, so it is refreshed."""
+    store = LocalStorage(tmp_path)
+    fake = FakeEspn()
+    adapter = EspnAdapter(opener=fake, now=lambda: FIXED_NOW)
+    ensure_season(adapter, store, Sport.MBB, 2025, date(2025, 1, 3))
+    ensure_season(adapter, store, Sport.MBB, 2025, date(2025, 1, 3))
+    assert len([u for u in fake.urls if "/seasons/" in u]) == 2
+
+
+@pytest.mark.parametrize(
+    "season",
+    [{}, {"types": {}}, {"types": {"items": [{}]}}, {"types": {"items": [None]}}],
+)
+def test_malformed_season_is_a_value_error(season: dict[str, object]) -> None:
+    """Missing or wrongly shaped fields raise the documented error."""
+    with pytest.raises(ValueError, match="expected shape"):
+        season_dates(season)
+
+
+@pytest.mark.parametrize("meta", [b"[]", b'{"fetched_at": 5}', b'{"x": 1}'])
+def test_odd_metadata_is_not_settled(tmp_path: Path, meta: bytes) -> None:
+    """Metadata of the wrong shape means fetch the date again."""
+    store = LocalStorage(tmp_path)
+    fake = FakeEspn()
+    run(store, fake)
+    key = raw_key(Sport.MBB, SCOREBOARD, 2025, "20250103")
+    store.write(key.replace(".json.gz", ".meta.json"), meta)
+    assert run(store, fake).stored == ["20250103"]
+
+
+def test_first_write_does_not_call_delete(tmp_path: Path) -> None:
+    """A new key needs no delete permission on the object store."""
+
+    class NoDelete(LocalStorage):
+        """Fails if anything is deleted."""
+
+        def delete(self, key: str) -> None:
+            """Refuse."""
+            msg = "delete was called"
+            raise AssertionError(msg)
+
+    assert run(NoDelete(tmp_path), FakeEspn()).stored == [
+        "20250102",
+        "20250103",
+        "20250104",
+    ]
+
+
 def test_unusable_season_is_not_cached(tmp_path: Path) -> None:
     """A season response that cannot give dates is not kept for later runs."""
     store = LocalStorage(tmp_path)
@@ -272,7 +330,7 @@ def test_unusable_season_is_not_cached(tmp_path: Path) -> None:
     fake.season = {"year": 1990, "types": {"items": []}}
     adapter = EspnAdapter(opener=fake, now=lambda: FIXED_NOW)
     with pytest.raises(ValueError, match="no season type"):
-        ensure_season(adapter, store, Sport.MBB, 1990)
+        ensure_season(adapter, store, Sport.MBB, 1990, LONG_AFTER)
     assert not store.exists(raw_key(Sport.MBB, SEASON, 1990, "1990"))
 
 
@@ -288,8 +346,8 @@ def test_season_resource_is_stored_once(tmp_path: Path) -> None:
     store = LocalStorage(tmp_path)
     fake = FakeEspn()
     adapter = EspnAdapter(opener=fake, now=lambda: FIXED_NOW)
-    first = ensure_season(adapter, store, Sport.MBB, 2025)
-    second = ensure_season(adapter, store, Sport.MBB, 2025)
+    first = ensure_season(adapter, store, Sport.MBB, 2025, LONG_AFTER)
+    second = ensure_season(adapter, store, Sport.MBB, 2025, LONG_AFTER)
     assert first == second
     assert len([u for u in fake.urls if "/seasons/" in u]) == 1
     assert store.exists(raw_key(Sport.MBB, SEASON, 2025, "2025"))

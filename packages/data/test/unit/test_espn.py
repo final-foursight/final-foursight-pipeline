@@ -63,6 +63,13 @@ def test_url_uses_the_sport() -> None:
     assert "womens-college-basketball" in EspnAdapter.url(request)
 
 
+@pytest.mark.parametrize("date", ["", "2025", "20250104&groups=1", "2025-01-04"])
+def test_url_rejects_a_date_that_is_not_eight_digits(date: str) -> None:
+    """A date cannot smuggle in query parameters."""
+    with pytest.raises(ValueError, match="date"):
+        EspnAdapter.url(scoreboard_request(date))
+
+
 def test_url_rejects_missing_date_and_unknown_resource() -> None:
     """A malformed request fails before any network call."""
     with pytest.raises(ValueError, match="needs a 'date'"):

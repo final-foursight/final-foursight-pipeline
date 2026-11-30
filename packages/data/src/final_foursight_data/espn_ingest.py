@@ -24,8 +24,8 @@ import json
 from collections.abc import Sequence
 from dataclasses import dataclass, field
 from datetime import UTC, date, datetime, timedelta
+from http.client import IncompleteRead
 from typing import Any
-from urllib.error import URLError
 
 from loguru import logger
 
@@ -56,6 +56,10 @@ REJECTED = "rejected"
 # Placeholder: check it against how long ESPN takes to settle a final score.
 DEFAULT_REFETCH_DAYS = 2
 DATE_FORMAT = "%Y%m%d"
+
+# Transport failures worth retrying on the next run: connection errors and
+# timeouts (all OSError, which includes URLError) and a body cut short.
+TRANSPORT_ERRORS = (OSError, IncompleteRead)
 
 EXIT_OK = 0
 EXIT_BAD_RESPONSE = 1
@@ -121,7 +125,9 @@ def store_raw(store: Storage, key: str, payload: RawPayload) -> None:
     # Remove any earlier copy first. A refresh that fails after this point
     # leaves no data file, so the date reads as incomplete and is fetched
     # again, never old data beside new metadata.
-    store.delete(key)
+    # Skipped for a new key, so a first write needs no delete permission.
+    if store.exists(key):
+        store.delete(key)
     store.write(meta_key, json.dumps(metadata).encode())
     # mtime=0 keeps the bytes identical for identical content. The data file
     # goes last so its presence means the date is complete.
@@ -148,7 +154,7 @@ def is_settled(store: Storage, key: str, game_date: date, refetch_days: int) -> 
     try:
         meta = json.loads(store.read(meta_key))
         fetched_at = datetime.fromisoformat(meta["fetched_at"])
-    except (FileNotFoundError, KeyError, ValueError):
+    except (FileNotFoundError, KeyError, TypeError, ValueError):
         return False
     return fetched_at.date() > game_date + timedelta(days=refetch_days)
 
@@ -181,35 +187,46 @@ def season_dates(season: dict[str, Any]) -> tuple[date, date]:
 
     Raises:
         ValueError: If the regular season or postseason is missing, as in
-            seasons before about 2002.
+            seasons before about 2002, or the resource has the wrong shape.
     """
-    by_id = {item["id"]: item for item in season["types"]["items"]}
-    missing = [t for t in (REGULAR_SEASON_TYPE, POSTSEASON_TYPE) if t not in by_id]
-    if missing:
-        msg = f"season {season.get('year')} has no season type(s) {missing}"
-        raise ValueError(msg)
-    start = by_id[REGULAR_SEASON_TYPE]["startDate"]
-    end = by_id[POSTSEASON_TYPE]["endDate"]
-    return date.fromisoformat(start[:10]), date.fromisoformat(end[:10])
+    try:
+        by_id = {item["id"]: item for item in season["types"]["items"]}
+        missing = [t for t in (REGULAR_SEASON_TYPE, POSTSEASON_TYPE) if t not in by_id]
+        if missing:
+            msg = f"season {season.get('year')} has no season type(s) {missing}"
+            raise ValueError(msg)
+        start = by_id[REGULAR_SEASON_TYPE]["startDate"]
+        end = by_id[POSTSEASON_TYPE]["endDate"]
+        return date.fromisoformat(start[:10]), date.fromisoformat(end[:10])
+    except (KeyError, TypeError) as error:
+        # Missing or wrongly shaped fields are an unexpected response, not a bug.
+        msg = f"season resource is not the expected shape: {error!r}"
+        raise ValueError(msg) from error
 
 
 def ensure_season(
-    adapter: EspnAdapter, store: Storage, sport: Sport, season: int
+    adapter: EspnAdapter, store: Storage, sport: Sport, season: int, today: date
 ) -> dict[str, Any]:
-    """Return the season resource, fetching and storing it on first use.
+    """Return the season resource, fetching it when it is missing or may change.
+
+    A stored copy is reused only once its postseason has ended, because ESPN
+    can move the dates of a season still in progress.
 
     Args:
         adapter: Fetches from ESPN.
         store: Where raw data is kept.
         sport: Which sport.
         season: The year the season ends in.
+        today: The current date.
 
     Returns:
         ESPN's season resource.
     """
     key = raw_key(sport, SEASON, season, str(season))
     if store.exists(key):
-        return dict(read_raw(store, key))
+        cached = dict(read_raw(store, key))
+        if season_dates(cached)[1] < today:
+            return cached
     payload = adapter.fetch(FetchRequest(sport, season, SEASON))
     record = adapter.parse(payload)[0]
     # Checked before storing, so an unusable response is not cached for later runs.
@@ -244,7 +261,7 @@ def ingest_season(
         HardStopError: If ESPN blocks a request. The run stops there.
         TruncatedResponseError: If a scoreboard may be cut off.
     """
-    first, last = season_dates(ensure_season(adapter, store, sport, season))
+    first, last = season_dates(ensure_season(adapter, store, sport, season, today))
     last = min(last, today)
     result = SeasonResult()
     current = first
@@ -311,7 +328,7 @@ def fetch_one_day(
         payload = adapter.fetch(request)
     except HardStopError:
         raise
-    except (URLError, TimeoutError) as error:
+    except TRANSPORT_ERRORS as error:
         # An HTTPError is a URLError, so a 5xx lands here. The date is left
         # unstored and tried again on the next run.
         record_failure(result, sport, season, stamp, error)
@@ -383,7 +400,7 @@ def main(argv: Sequence[str] | None = None) -> int:
     except HardStopError as error:
         log.error("stopped: {}", error)
         return EXIT_BLOCKED
-    except (TruncatedResponseError, URLError, TimeoutError, ValueError) as error:
+    except (TruncatedResponseError, *TRANSPORT_ERRORS, ValueError) as error:
         log.error("{}", error)
         return EXIT_BAD_RESPONSE
     return EXIT_SOME_FAILED if result.failed else EXIT_OK

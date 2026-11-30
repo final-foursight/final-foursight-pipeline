@@ -18,6 +18,7 @@ conferences and tournament entries.
 """
 
 import json
+import re
 from collections.abc import Callable
 from datetime import UTC, datetime
 from typing import Any, ClassVar
@@ -106,8 +107,10 @@ class EspnAdapter(SourceAdapter):
         """
         path = SPORT_PATHS[request.sport]
         if request.resource == SCOREBOARD:
-            date = request.params.get(DATE_PARAM)
-            if not date:
+            date = request.params.get(DATE_PARAM, "")
+            # Exactly eight digits, so a date can never carry query delimiters
+            # that would override the groups or limit parameters.
+            if not re.fullmatch(r"\d{8}", date):
                 msg = "a scoreboard request needs a 'date' parameter (YYYYMMDD)"
                 raise ValueError(msg)
             return (
