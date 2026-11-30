@@ -23,13 +23,15 @@ import argparse
 import calendar
 import json
 import re
-import sys
 from collections.abc import Callable, Sequence
 from dataclasses import dataclass
 from datetime import UTC, date, datetime
 from html.parser import HTMLParser
 
+from loguru import logger
+
 from final_foursight_data.http import fetch_bytes
+from final_foursight_data.log_config import configure_logging
 from final_foursight_data.rate_limit import HardStopError, RateLimiter
 from final_foursight_schemas import Sport
 from final_foursight_storage import Storage, storage_from_env
@@ -38,6 +40,8 @@ from final_foursight_storage import Storage, storage_from_env
 # request. henrygd/ncaa-api asks for at most 3 requests per second on its own
 # public instance, and we make one request a day.
 MIN_INTERVAL_SECONDS = 1.0
+
+log = logger.bind(source="net")
 
 # calendar.month_abbr[0] is empty, so numbering starts at the second entry.
 MONTHS: dict[str, int] = {
@@ -328,6 +332,7 @@ def main(argv: Sequence[str] | None = None) -> int:
     parser.add_argument("--sport", required=True, choices=[s.value for s in Sport])
     parser.add_argument("--source", default=DEFAULT_SOURCE, choices=sorted(SOURCES))
     args = parser.parse_args(argv)
+    configure_logging()
     limiter = RateLimiter(MIN_INTERVAL_SECONDS)
     try:
         result = ingest_net(
@@ -337,11 +342,11 @@ def main(argv: Sequence[str] | None = None) -> int:
             SOURCES[args.source],
         )
     except HardStopError as error:
-        print(f"stopped: {error}", file=sys.stderr)
+        log.error("stopped: {}", error)
         return 2
     except (UnrecognizedResponseError, ValueError) as error:
-        print(f"error: {error}", file=sys.stderr)
+        log.error("{}", error)
         return 1
     status = "stored" if result.stored else "already stored"
-    print(f"{status}: {result.key} ({result.updated})")
+    log.info("{}: {} ({})", status, result.key, result.updated)
     return 0
