@@ -21,6 +21,17 @@ from final_foursight_schemas import Sport
 HEADER = ",".join(COLUMNS) + "\n"
 
 
+@pytest.mark.parametrize("name", ["=SUM(A1)", "+1", "-1", "@cmd"])
+def test_parse_identity_rejects_formula_looking_names(name: str) -> None:
+    """A spreadsheet would run these, so the file cannot hold them."""
+    for text in (
+        f"{HEADER}duke,{name},DUKE,150\n",
+        f"{HEADER}duke,Duke,{name},150\n",
+    ):
+        with pytest.raises(IdentityError, match="formula"):
+            parse_identity(text)
+
+
 def test_parse_identity_keys_rows_by_espn_id() -> None:
     """Each row is found by the source's own id."""
     rows = parse_identity(HEADER + "duke,Duke,DUKE,150\nunc,UNC,UNC,153\n")

@@ -57,12 +57,10 @@ class SeasonTables:
         batch: Teams, games, conferences and memberships, each once.
         non_division_i_games: How many games involve a team with no
             conference membership this season.
-        split_teams: Teams that appear in more than one conference this season.
     """
 
     batch: NormalizedBatch
     non_division_i_games: int
-    split_teams: tuple[str, ...]
 
 
 def build_season(
@@ -87,7 +85,7 @@ def build_season(
     Raises:
         IdentityError: If a team or conference is missing from an identity file.
         ValueError: If no raw data is stored for the season, two games get the
-            same id, or a scoreboard is unusable.
+            same id, a team is in two conferences, or a scoreboard is unusable.
     """
     scoreboards = read_scoreboards(store, sport, season)
     groups = read_groups(store, sport, season)
@@ -119,7 +117,13 @@ def build_season(
         )
         raise ValueError(msg)
     members = {team_id for team_id, _ in memberships}
+    # One membership per team per season is the record's rule, and joins
+    # downstream rely on it, so a team in two conferences is an error.
     per_team = Counter(team_id for team_id, _ in memberships)
+    split = sorted(team_id for team_id, count in per_team.items() if count > 1)
+    if split:
+        msg = f"{sport.value} {season}: teams in more than one conference: {split}"
+        raise ValueError(msg)
     non_division_i = sum(
         1
         for game in games.values()
@@ -133,7 +137,6 @@ def build_season(
             memberships=tuple(memberships.values()),
         ),
         non_division_i_games=non_division_i,
-        split_teams=tuple(sorted(t for t, n in per_team.items() if n > 1)),
     )
 
 
@@ -192,8 +195,6 @@ def main(argv: Sequence[str] | None = None) -> int:
         # IdentityError is a ValueError, and its message lists every missing id.
         log.error("{}", error)
         return EXIT_BAD_DATA
-    if tables.split_teams:
-        log.warning("teams in more than one conference: {}", tables.split_teams)
     log.info(
         "{} {}: {} games, {} against non-Division I teams",
         sport.value,

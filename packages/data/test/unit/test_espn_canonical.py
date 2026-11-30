@@ -59,7 +59,6 @@ def test_build_season_collects_every_table(
     assert len(tables.batch.conferences) == len(conference_rows)
     assert len(tables.batch.memberships) == 10
     assert tables.non_division_i_games == 0
-    assert tables.split_teams == ()
     dates = [g.game_date for g in tables.batch.games]
     assert dates == sorted(dates)
 
@@ -79,19 +78,19 @@ def test_non_division_i_games_are_kept_and_counted(
     assert tables.non_division_i_games == 1
 
 
-def test_a_team_in_two_conferences_is_reported(
+def test_a_team_in_two_conferences_is_an_error(
     recorded_events: EventReader,
     raw_store: LocalStorage,
     team_rows: dict[str, IdentityRow],
     conference_rows: dict[str, IdentityRow],
 ) -> None:
-    """A conference change inside one season is flagged, not hidden."""
+    """One membership per team per season: a conflict stops the build."""
     events = copy.deepcopy(recorded_events(REGULAR))
     events[0]["competitions"][0]["competitors"][0]["team"]["conferenceId"] = "8"
     # The same team plays again a day later, now listed in another conference.
     put_scoreboard(raw_store, "20250105", events[:1])
-    tables = build_season(raw_store, Sport.MBB, 2025, team_rows, conference_rows)
-    assert tables.split_teams == (team_rows["2633"].our_id,)
+    with pytest.raises(ValueError, match="more than one conference"):
+        build_season(raw_store, Sport.MBB, 2025, team_rows, conference_rows)
 
 
 def test_the_same_game_twice_is_an_error(
@@ -158,29 +157,6 @@ def test_main_writes_tables_when_identities_are_known(
     assert main(["--sport", "mbb", "--season", "2025"]) == 0
     assert "5 games, 0 against non-Division I" in capsys.readouterr().err
     assert raw_store.exists(table_key(Sport.MBB, "games", 2025))
-
-
-def test_main_warns_about_split_teams(
-    recorded_events: EventReader,
-    raw_store: LocalStorage,
-    team_rows: dict[str, IdentityRow],
-    conference_rows: dict[str, IdentityRow],
-    monkeypatch: pytest.MonkeyPatch,
-    capsys: pytest.CaptureFixture[str],
-) -> None:
-    """A team in two conferences is a warning, and the run still finishes."""
-    events = copy.deepcopy(recorded_events(REGULAR))
-    events[0]["competitions"][0]["competitors"][0]["team"]["conferenceId"] = "8"
-    # The same team plays again a day later, now listed in another conference.
-    put_scoreboard(raw_store, "20250105", events[:1])
-    monkeypatch.setenv("FOURSIGHT_STORAGE_URL", str(raw_store.root))
-    rows = {"teams": team_rows, "conferences": conference_rows}
-    monkeypatch.setattr(
-        "final_foursight_data.espn_canonical.load_identity",
-        lambda sport, kind: rows[kind],
-    )
-    assert main(["--sport", "mbb", "--season", "2025"]) == 0
-    assert "more than one conference" in capsys.readouterr().err
 
 
 def test_identity_error_is_a_value_error() -> None:

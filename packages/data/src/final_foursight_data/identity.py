@@ -27,6 +27,7 @@ from pathlib import Path
 from final_foursight_schemas import Sport
 
 SLUG_PATTERN = re.compile(r"^[a-z0-9]+(-[a-z0-9]+)*$")
+FORMULA_STARTS = ("=", "+", "-", "@")
 COLUMNS = ("id", "name", "abbreviation", "espn_id")
 KINDS = ("teams", "conferences")
 
@@ -76,8 +77,8 @@ def parse_identity(text: str) -> dict[str, IdentityRow]:
         The rows keyed by ESPN id.
 
     Raises:
-        IdentityError: If a column is missing, a slug is malformed, or an id
-            appears twice.
+        IdentityError: If a column is missing, a slug is malformed, a name
+            starts like a spreadsheet formula, or an id appears twice.
     """
     reader = csv.DictReader(io.StringIO(text))
     if tuple(reader.fieldnames or ()) != COLUMNS:
@@ -91,6 +92,11 @@ def parse_identity(text: str) -> dict[str, IdentityRow]:
         )
         if not SLUG_PATTERN.match(row.our_id):
             msg = f"id {row.our_id!r} is not a lowercase slug"
+            raise IdentityError(msg)
+        # A leading =, +, - or @ would be run as a formula by a spreadsheet,
+        # and these files are reviewed in one.
+        if any(f[:1] in FORMULA_STARTS for f in (row.name, row.abbreviation)):
+            msg = f"row {row.our_id!r} has a name that starts like a formula"
             raise IdentityError(msg)
         if not row.name or not row.espn_id:
             msg = f"row {row.our_id!r} needs a name and an espn_id"
