@@ -1,0 +1,59 @@
+name: ESPN ingest
+
+# A thin wrapper: all logic lives in the `ingest-espn` command, which also runs
+# locally. It is manual only for now: there is no schedule until the daily
+# pipeline is designed. Runs for the same season queue behind each other, so
+# two runs never refetch the same dates at once and an older response cannot
+# overwrite a newer one. Runs for different seasons touch different files and
+# may overlap. It cannot stop a run on a laptop from overlapping one here. The
+# storage secrets are created by the repo owner, and only the main branch may
+# use them.
+on:
+  workflow_dispatch:
+    inputs:
+      season:
+        description: "Season to ingest, as the year it ends in (2026 is 2025-26)"
+        required: true
+        type: string
+
+permissions:
+  contents: read
+
+concurrency:
+  group: espn-ingest-${{ inputs.season }}
+  cancel-in-progress: false
+
+jobs:
+  ingest:
+    name: Ingest ESPN scoreboards
+    # A branch writer could otherwise dispatch a modified copy of this job and
+    # read the storage secrets, so only reviewed code on main gets them.
+    if: github.ref == 'refs/heads/main'
+    runs-on: ubuntu-latest
+    # A season is about 150 scoreboard requests at the 2 second pace, so a
+    # first run takes 5 to 10 minutes. An hour is a generous ceiling.
+    timeout-minutes: 60
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+      - uses: astral-sh/setup-uv@37802adc94f370d6bfd71619e3f0bf239e1f3b78 # v7.6.0
+        with:
+          enable-cache: true
+      - run: uv sync
+      # Credentials are given only to this step, not to the setup steps above.
+      - name: Ingest
+        env:
+          FOURSIGHT_STORAGE_URL: ${{ secrets.FOURSIGHT_STORAGE_URL }}
+          FOURSIGHT_S3_ENDPOINT_URL: ${{ secrets.FOURSIGHT_S3_ENDPOINT_URL }}
+          AWS_ACCESS_KEY_ID: ${{ secrets.AWS_ACCESS_KEY_ID }}
+          AWS_SECRET_ACCESS_KEY: ${{ secrets.AWS_SECRET_ACCESS_KEY }}
+          # Passed through the environment so the input is never spliced into
+          # the shell command text.
+          SEASON: ${{ inputs.season }}
+        run: |
+          # An empty URL would fall back to the runner's own disk, which is
+          # discarded when the job ends.
+          if [ -z "$FOURSIGHT_STORAGE_URL" ]; then
+            echo "FOURSIGHT_STORAGE_URL is not set" >&2
+            exit 1
+          fi
+          uv run ingest-espn --sport mbb --season "$SEASON"

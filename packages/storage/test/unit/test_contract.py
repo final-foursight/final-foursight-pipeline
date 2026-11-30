@@ -46,6 +46,10 @@ class FakeS3Client:
         """Store the object."""
         self.objects[Key] = Body
 
+    def delete_object(self, *, Bucket: str, Key: str) -> None:  # noqa: N803
+        """Remove the object, as S3 does, without complaint if it is absent."""
+        self.objects.pop(Key, None)
+
     def head_object(self, *, Bucket: str, Key: str) -> dict[str, Any]:  # noqa: N803
         """Return empty metadata or raise a not-found error."""
         if Key not in self.objects:
@@ -110,6 +114,32 @@ def test_exists(store: Storage) -> None:
     assert not store.exists("raw/mbb")
 
 
+def test_delete_removes_only_that_key(store: Storage) -> None:
+    """A deleted key is gone and its neighbours stay."""
+    other = "raw/mbb/espn/scoreboard/2026/20260302.json"
+    store.write(KEY, b"x")
+    store.write(other, b"y")
+    store.delete(KEY)
+    assert not store.exists(KEY)
+    assert store.list_keys() == [other]
+
+
+def test_delete_missing_key_is_not_an_error(store: Storage) -> None:
+    """Deleting twice, or deleting what was never written, is harmless."""
+    store.delete(KEY)
+    store.write(KEY, b"x")
+    store.delete(KEY)
+    store.delete(KEY)
+    assert not store.exists(KEY)
+
+
+def test_delete_of_a_folder_name_is_a_no_op(store: Storage) -> None:
+    """A name that only has keys beneath it is not a key, so nothing happens."""
+    store.write(KEY, b"x")
+    store.delete("raw/mbb")
+    assert store.list_keys() == [KEY]
+
+
 def test_list_keys_by_prefix(store: Storage) -> None:
     """Listing returns sorted keys under the prefix only."""
     store.write("raw/mbb/espn/a.json", b"1")
@@ -133,6 +163,8 @@ def test_unsafe_keys_are_rejected(store: Storage, key: str) -> None:
         store.read(key)
     with pytest.raises(InvalidKeyError):
         store.exists(key)
+    with pytest.raises(InvalidKeyError):
+        store.delete(key)
 
 
 def test_s3_read_reraises_other_errors() -> None:
