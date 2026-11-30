@@ -142,6 +142,8 @@ def test_future_dates_are_not_requested(tmp_path: Path) -> None:
     fake = FakeEspn(last="2025-04-09")
     result = run(LocalStorage(tmp_path), fake, today=date(2025, 1, 3))
     assert result.stored == ["20250102", "20250103"]
+    requested = [u.split("dates=")[1][:8] for u in fake.scoreboard_urls()]
+    assert requested == ["20250102", "20250103"]
 
 
 def test_failed_date_is_recorded_and_the_rest_continue(tmp_path: Path) -> None:
@@ -172,6 +174,32 @@ def test_connection_error_is_a_failed_date(tmp_path: Path) -> None:
     fake.raising = URLError("connection reset")
     result = run(LocalStorage(tmp_path), fake)
     assert sorted(result.failed) == ["20250102", "20250103", "20250104"]
+
+
+def test_timeout_is_a_failed_date(tmp_path: Path) -> None:
+    """A stalled response is retried on the next run, not fatal."""
+    fake = FakeEspn()
+    fake.raising = TimeoutError("timed out")
+    result = run(LocalStorage(tmp_path), fake)
+    assert sorted(result.failed) == ["20250102", "20250103", "20250104"]
+
+
+def test_unusable_season_is_not_cached(tmp_path: Path) -> None:
+    """A season response that cannot give dates is not kept for later runs."""
+    store = LocalStorage(tmp_path)
+    fake = FakeEspn()
+    fake.season = {"year": 1990, "types": {"items": []}}
+    adapter = EspnAdapter(opener=fake, now=lambda: FIXED_NOW)
+    with pytest.raises(ValueError, match="no season type"):
+        ensure_season(adapter, store, Sport.MBB, 1990)
+    assert not store.exists(raw_key(Sport.MBB, SEASON, 1990, "1990"))
+
+
+@pytest.mark.parametrize("value", ["-1", "two"])
+def test_main_rejects_a_bad_refetch_window(value: str) -> None:
+    """A negative or non-numeric window is refused at the command line."""
+    with pytest.raises(SystemExit):
+        main(["--sport", "mbb", "--season", "2025", "--refetch-days", value])
 
 
 def test_season_resource_is_stored_once(tmp_path: Path) -> None:

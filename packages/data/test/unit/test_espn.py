@@ -27,7 +27,7 @@ def scoreboard_request(date: str = "20250318") -> FetchRequest:
     return FetchRequest(Sport.MBB, 2025, SCOREBOARD, {"date": date})
 
 
-def payload_of(body: dict[str, Any], request: FetchRequest) -> RawPayload:
+def payload_of(body: object, request: FetchRequest) -> RawPayload:
     """Wrap a JSON body as a fetched payload."""
     return RawPayload(
         source="espn",
@@ -117,9 +117,19 @@ def test_parse_regular_season_events() -> None:
 def test_parse_skips_malformed_events() -> None:
     """A placeholder event is dropped and the real ones are kept."""
     body = recorded("espn_scoreboard_first_four_2025.json")
-    body["events"].append({"uid": "placeholder"})
+    originals = list(body["events"])
+    body["events"] += [{"uid": "placeholder"}, "not an event"]
     events = EspnAdapter().parse(payload_of(body, scoreboard_request()))
-    assert len(events) == 2
+    assert events == originals
+
+
+@pytest.mark.parametrize(
+    "body", [[], "text", {"events": {"a": 1}}, {"events": "abc"}, {}]
+)
+def test_parse_rejects_unexpected_shapes(body: object) -> None:
+    """A body that is not a scoreboard is an error, not an empty day."""
+    with pytest.raises(ValueError, match=r"expected|events"):
+        EspnAdapter().parse(payload_of(body, scoreboard_request()))
 
 
 def test_parse_fails_loudly_at_the_limit() -> None:

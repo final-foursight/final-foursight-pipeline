@@ -48,7 +48,7 @@ log = logger.bind(source="espn")
 # these two hold games.
 REGULAR_SEASON_TYPE = "2"
 POSTSEASON_TYPE = "3"
-# Dates this many days back from today are fetched again on every run, because
+# Today and this many days before it are fetched again on every run, because
 # a late game can finish after the day's first fetch. Placeholder: check it
 # against how long ESPN takes to settle a final score.
 DEFAULT_REFETCH_DAYS = 2
@@ -177,6 +177,8 @@ def ensure_season(
         return dict(read_raw(store, key))
     payload = adapter.fetch(FetchRequest(sport, season, SEASON))
     record = adapter.parse(payload)[0]
+    # Checked before storing, so an unusable response is not cached for later runs.
+    season_dates(record)
     store_raw(store, key, payload)
     return record
 
@@ -197,7 +199,7 @@ def ingest_season(
         store: Where raw data is kept.
         adapter: Fetches from ESPN.
         today: The current date. Dates after it are not requested.
-        refetch_days: Dates this many days back from today are fetched again.
+        refetch_days: Today and this many days before it are fetched again.
 
     Returns:
         Which dates were stored, skipped and failed.
@@ -259,7 +261,7 @@ def fetch_one_day(
         events = adapter.parse(payload)
     except (HardStopError, TruncatedResponseError):
         raise
-    except (URLError, ValueError, KeyError) as error:
+    except (URLError, TimeoutError, ValueError, KeyError) as error:
         # An HTTPError is a URLError, so a 5xx lands here. The date is left
         # out of storage and tried again on the next run.
         log.warning("{} {} {}: failed ({})", sport.value, season, stamp, error)
@@ -268,6 +270,28 @@ def fetch_one_day(
     store_raw(store, key, payload)
     result.stored.append(stamp)
     log.info("{} {} {}: {} games stored", sport.value, season, stamp, len(events))
+
+
+def non_negative_int(text: str) -> int:
+    """Parse a command-line count that cannot be negative.
+
+    Args:
+        text: The argument as typed.
+
+    Returns:
+        The number.
+
+    Raises:
+        argparse.ArgumentTypeError: If it is not a whole number of 0 or more.
+    """
+    try:
+        value = int(text)
+    except ValueError:
+        value = -1
+    if value < 0:
+        msg = f"{text!r} is not a whole number of 0 or more"
+        raise argparse.ArgumentTypeError(msg)
+    return value
 
 
 def main(argv: Sequence[str] | None = None) -> int:
@@ -283,7 +307,9 @@ def main(argv: Sequence[str] | None = None) -> int:
     parser = argparse.ArgumentParser(description="Ingest ESPN scoreboards.")
     parser.add_argument("--sport", required=True, choices=[s.value for s in Sport])
     parser.add_argument("--season", required=True, type=int)
-    parser.add_argument("--refetch-days", type=int, default=DEFAULT_REFETCH_DAYS)
+    parser.add_argument(
+        "--refetch-days", type=non_negative_int, default=DEFAULT_REFETCH_DAYS
+    )
     args = parser.parse_args(argv)
     configure_logging()
     try:
@@ -298,7 +324,7 @@ def main(argv: Sequence[str] | None = None) -> int:
     except HardStopError as error:
         log.error("stopped: {}", error)
         return EXIT_BLOCKED
-    except (TruncatedResponseError, URLError, ValueError) as error:
+    except (TruncatedResponseError, URLError, TimeoutError, ValueError) as error:
         log.error("{}", error)
         return EXIT_BAD_RESPONSE
     return EXIT_SOME_FAILED if result.failed else EXIT_OK

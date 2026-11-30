@@ -132,8 +132,9 @@ class EspnAdapter(SourceAdapter):
             HardStopError: If ESPN answers 403 or 429.
         """
         url = self.url(request)
-        fetched_at = self.now()
         content = self.opener(url, self.limiter)
+        # Taken after the response arrives, so it records when we received it.
+        fetched_at = self.now()
         return RawPayload(
             source=self.name, request=request, fetched_at=fetched_at, content=content
         )
@@ -143,7 +144,8 @@ class EspnAdapter(SourceAdapter):
 
         A scoreboard becomes one record per event. A season resource becomes a
         single record. Events missing an id, season or competition are skipped
-        with a warning, because ESPN sometimes lists empty placeholders.
+        with a warning, because ESPN sometimes lists empty placeholders. A body
+        that is not the expected shape is an error, not an empty scoreboard.
 
         Args:
             payload: A payload returned by `fetch`.
@@ -156,9 +158,15 @@ class EspnAdapter(SourceAdapter):
             ValueError: If the body is not the expected JSON.
         """
         body = json.loads(payload.content)
+        if not isinstance(body, dict):
+            msg = f"expected a JSON object, got {type(body).__name__}"
+            raise ValueError(msg)
         if payload.request.resource == SEASON:
             return [body]
-        events = body["events"]
+        events = body.get("events")
+        if not isinstance(events, list):
+            msg = "scoreboard has no list of events"
+            raise ValueError(msg)
         if len(events) >= SCOREBOARD_LIMIT:
             msg = (
                 f"scoreboard has {len(events)} events, at the limit of "
@@ -168,7 +176,10 @@ class EspnAdapter(SourceAdapter):
         complete = [
             event
             for event in events
-            if "id" in event and "season" in event and "competitions" in event
+            if isinstance(event, dict)
+            and "id" in event
+            and "season" in event
+            and "competitions" in event
         ]
         if skipped := len(events) - len(complete):
             log.warning("skipped {} malformed event(s)", skipped)
