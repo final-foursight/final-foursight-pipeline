@@ -22,6 +22,7 @@ from final_foursight_data.espn_ingest import (
     DEFAULT_REFETCH_DAYS,
     SeasonResult,
     ensure_season,
+    expected_stamps,
     ingest_groups,
     ingest_season,
     main,
@@ -458,6 +459,55 @@ def test_a_block_on_groups_stops_the_run(tmp_path: Path) -> None:
     adapter = EspnAdapter(opener=blocked, now=lambda: FIXED_NOW)
     with pytest.raises(HardStopError):
         ingest_groups(Sport.MBB, 2025, LocalStorage(tmp_path), adapter)
+
+
+def test_a_list_item_without_a_link_is_not_cached(tmp_path: Path) -> None:
+    """A list entry with no `$ref` makes the whole list unusable."""
+    fake = FakeEspn()
+    fake.groups = {"items": [{"name": "no link"}]}
+    store = LocalStorage(tmp_path)
+    adapter = EspnAdapter(opener=fake, now=lambda: FIXED_NOW)
+    result = ingest_groups(Sport.MBB, 2025, store, adapter)
+    assert list(result.failed) == ["groups"]
+    assert not store.exists(raw_key(Sport.MBB, GROUPS, 2025, "children"))
+
+
+def test_a_damaged_stored_list_or_group_is_fetched_again(tmp_path: Path) -> None:
+    """Stored copies are checked like fresh ones, and replaced if unusable."""
+    store = LocalStorage(tmp_path)
+    fake = FakeEspn()
+    adapter = EspnAdapter(opener=fake, now=lambda: FIXED_NOW)
+    ingest_groups(Sport.MBB, 2025, store, adapter)
+    listing_key = raw_key(Sport.MBB, GROUPS, 2025, "children")
+    group_key = raw_key(Sport.MBB, GROUPS, 2025, "7")
+    store.write(listing_key, gzip.compress(b'{"items": "oops"}'))
+    store.write(group_key, gzip.compress(b'{"id": "99"}'))
+    other_key = raw_key(Sport.MBB, GROUPS, 2025, "8")
+    store.write(other_key, b"not gzip at all")
+    again = ingest_groups(Sport.MBB, 2025, store, adapter)
+    assert set(again.stored) == {"groups", "7", "8"}
+    assert read_raw(store, other_key)["id"] == "8"
+    assert read_raw(store, group_key)["id"] == "7"
+    assert len(read_raw(store, listing_key)["items"]) == 31
+
+
+def test_expected_stamps_stop_at_today(tmp_path: Path) -> None:
+    """Dates after today are not expected, and the season resource is needed."""
+    store = LocalStorage(tmp_path)
+    with pytest.raises(ValueError, match="no stored season resource"):
+        expected_stamps(store, Sport.MBB, 2025, LONG_AFTER)
+    fake = FakeEspn()
+    adapter = EspnAdapter(opener=fake, now=lambda: FIXED_NOW)
+    ensure_season(adapter, store, Sport.MBB, 2025, LONG_AFTER)
+    assert expected_stamps(store, Sport.MBB, 2025, LONG_AFTER) == [
+        "20250102",
+        "20250103",
+        "20250104",
+    ]
+    assert expected_stamps(store, Sport.MBB, 2025, date(2025, 1, 3)) == [
+        "20250102",
+        "20250103",
+    ]
 
 
 def test_a_block_on_one_group_stops_the_run(tmp_path: Path) -> None:

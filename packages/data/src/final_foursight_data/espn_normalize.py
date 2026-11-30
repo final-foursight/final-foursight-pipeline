@@ -49,14 +49,21 @@ def is_usable_event(event: object) -> bool:
         event: One entry of a scoreboard's `events` list.
 
     Returns:
-        True if it has an id, a season and a non-empty list of competitions.
+        True if it has an id, a season, and a first competition whose
+        competitors each have a team with an id.
     """
-    return (
-        isinstance(event, dict)
-        and "id" in event
-        and "season" in event
-        and bool(event.get("competitions"))
-        and isinstance(event["competitions"], list)
+    if not (isinstance(event, dict) and "id" in event and "season" in event):
+        return False
+    competitions = event.get("competitions")
+    if not isinstance(competitions, list) or not competitions:
+        return False
+    competition = competitions[0]
+    if not isinstance(competition, dict):
+        return False
+    competitors = competition.get("competitors")
+    return isinstance(competitors, list) and all(
+        isinstance(c, dict) and isinstance(c.get("team"), dict) and "id" in c["team"]
+        for c in competitors
     )
 
 
@@ -138,12 +145,16 @@ def normalize_scoreboard(
         ValueError: If an event has an unexpected shape.
     """
     day = datetime.strptime(stamp, STAMP_FORMAT).date()
-    competitions = [(event, event["competitions"][0]) for event in events]
-    seen = [
-        competitor["team"]
-        for _, competition in competitions
-        for competitor in competition["competitors"]
-    ]
+    try:
+        competitions = [(event, event["competitions"][0]) for event in events]
+        seen = [
+            competitor["team"]
+            for _, competition in competitions
+            for competitor in competition["competitors"]
+        ]
+    except (KeyError, TypeError, IndexError) as error:
+        msg = f"a scoreboard event on {day} is not the expected shape: {error!r}"
+        raise ValueError(msg) from error
     require_known(teams, (team["id"] for team in seen), "teams")
     require_known(
         conferences,

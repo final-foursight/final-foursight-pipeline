@@ -123,3 +123,12 @@ def test_a_sport_without_identity_files_is_a_clear_error() -> None:
     """Women's identity files do not exist yet, and the error says so."""
     with pytest.raises(IdentityError, match="no teams identity file for wbb"):
         load_identity(Sport.WBB, "teams")
+
+
+def test_draft_rows_keeps_going_until_the_slug_is_free() -> None:
+    """Even the id-suffixed slug can be taken, and the next one is numbered."""
+    known = parse_identity(
+        HEADER + "miami,Miami,MIA,2390\nmiami-193,Miami Two,MI2,5000\n"
+    )
+    drafted = draft_rows([("193", "Miami", "M-OH")], known)
+    assert [row.our_id for row in drafted] == ["miami-193-2"]

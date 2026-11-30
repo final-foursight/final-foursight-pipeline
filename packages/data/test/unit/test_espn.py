@@ -196,6 +196,13 @@ def test_normalize_scoreboard_uses_the_identity_files(
     batch = adapter.normalize(adapter.parse(payload), payload.request)
     assert len(batch.games) == 3
     assert len(batch.memberships) == 6
+    team_ids = {row.our_id for row in team_rows.values()}
+    conference_ids = {row.our_id for row in conference_rows.values()}
+    assert {t.team_id for t in batch.teams} <= team_ids
+    assert {g.home_team_id for g in batch.games} <= team_ids
+    assert {g.away_team_id for g in batch.games} <= team_ids
+    assert {m.conference_id for m in batch.memberships} <= conference_ids
+    assert all(g.game_id.startswith("mbb-") for g in batch.games)
 
 
 def test_normalize_group_gives_a_conference(monkeypatch: pytest.MonkeyPatch) -> None:
@@ -213,3 +220,21 @@ def test_normalize_other_resources_is_empty() -> None:
     """A season resource holds nothing canonical."""
     batch = EspnAdapter().normalize([{}], FetchRequest(Sport.MBB, 2025, SEASON))
     assert batch == NormalizedBatch()
+
+
+@pytest.mark.parametrize(
+    "bad",
+    [
+        {"competitions": [{"competitors": [{}]}]},
+        {"competitions": [{"competitors": [{"team": {}}]}]},
+        {"competitions": [{"competitors": "none"}]},
+        {"competitions": ["not a competition"]},
+    ],
+)
+def test_parse_skips_events_without_usable_competitors(bad: dict[str, Any]) -> None:
+    """An event whose teams cannot be read is dropped like any placeholder."""
+    body = recorded("espn_scoreboard_first_four_2025.json")
+    originals = list(body["events"])
+    body["events"].append({"id": "9", "season": {"type": 2}, **bad})
+    events = EspnAdapter().parse(payload_of(body, scoreboard_request()))
+    assert events == originals

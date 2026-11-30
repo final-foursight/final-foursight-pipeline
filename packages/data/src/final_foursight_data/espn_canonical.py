@@ -19,11 +19,13 @@ import argparse
 from collections import Counter
 from collections.abc import Sequence
 from dataclasses import dataclass
+from datetime import UTC, date, datetime
 
 from loguru import logger
 
 from final_foursight_data.adapter import NormalizedBatch
 from final_foursight_data.espn_identity import read_groups, read_scoreboards
+from final_foursight_data.espn_ingest import expected_stamps
 from final_foursight_data.espn_normalize import (
     normalize_conferences,
     normalize_scoreboard,
@@ -69,6 +71,7 @@ def build_season(
     season: int,
     teams: dict[str, IdentityRow],
     conferences: dict[str, IdentityRow],
+    today: date,
 ) -> SeasonTables:
     """Map a season's stored raw data to canonical records.
 
@@ -78,15 +81,20 @@ def build_season(
         season: The year the season ends in.
         teams: Team identity rows keyed by ESPN id.
         conferences: Conference identity rows keyed by ESPN id.
+        today: The current date. Scoreboard dates after it are not expected.
 
     Returns:
         The season's records.
 
     Raises:
         IdentityError: If a team or conference is missing from an identity file.
-        ValueError: If no raw data is stored for the season, two games get the
-            same id, a team is in two conferences, or a scoreboard is unusable.
+        ValueError: If raw data is missing for the season (no conferences, a
+            scoreboard date, or any games), two games get the same id, a team
+            is in two conferences, or a scoreboard is unusable.
     """
+    # The season resource says which dates to expect, and is checked first so
+    # an empty store fails with the clearest message.
+    expected = expected_stamps(store, sport, season, today)
     scoreboards = read_scoreboards(store, sport, season)
     groups = read_groups(store, sport, season)
     # Refuse to build from nothing, so a wrong storage target or a run before
@@ -95,6 +103,14 @@ def build_season(
         msg = (
             f"{sport.value} {season}: found {len(scoreboards)} stored scoreboards "
             f"and {len(groups)} conferences. Run ingest-espn for this season first."
+        )
+        raise ValueError(msg)
+    missing = [stamp for stamp in expected if stamp not in scoreboards]
+    if missing:
+        msg = (
+            f"{sport.value} {season}: {len(missing)} scoreboard dates are not stored, "
+            f"starting {missing[:3]}. "
+            "Run ingest-espn again for this season."
         )
         raise ValueError(msg)
     games, team_records, memberships = {}, {}, {}
@@ -107,6 +123,9 @@ def build_season(
             games[game.game_id] = game
         team_records.update({team.team_id: team for team in batch.teams})
         memberships.update({(m.team_id, m.conference_id): m for m in batch.memberships})
+    if not games:
+        msg = f"{sport.value} {season}: the stored scoreboards hold no games"
+        raise ValueError(msg)
     conference_records = normalize_conferences(sport, conferences, groups)
     listed = {conference.conference_id for conference in conference_records}
     unlisted = sorted({c for _, c in memberships} - listed)
@@ -190,6 +209,7 @@ def main(argv: Sequence[str] | None = None) -> int:
             args.season,
             load_identity(sport, "teams"),
             load_identity(sport, "conferences"),
+            datetime.now(UTC).date(),
         )
     except ValueError as error:
         # IdentityError is a ValueError, and its message lists every missing id.

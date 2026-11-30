@@ -175,8 +175,9 @@ def draft_rows(
 ) -> list[IdentityRow]:
     """Propose rows for ids the identity file does not know.
 
-    A slug that is already taken gets the ESPN id added to it, so a clash is
-    visible in review and never silently merges two teams.
+    A slug that is already taken gets the ESPN id added to it, and a number
+    after that if even that is taken, so a clash is visible in review and never
+    silently merges two teams.
 
     Args:
         candidates: (ESPN id, display name, abbreviation) for every id seen.
@@ -190,9 +191,15 @@ def draft_rows(
     for espn_id, name, abbreviation in sorted(set(candidates)):
         if espn_id in known or espn_id in drafted:
             continue
-        slug = slugify(name)
+        base = slugify(name)
+        slug = base
         if slug in taken:
-            slug = f"{slug}-{espn_id}"
+            slug = f"{base}-{espn_id}"
+        # Keep going until the slug is free, so two ids never share one.
+        counter = 2
+        while slug in taken:
+            slug = f"{base}-{espn_id}-{counter}"
+            counter += 1
         taken.add(slug)
         drafted[espn_id] = IdentityRow(slug, name, abbreviation, espn_id)
     return sorted(drafted.values(), key=lambda row: row.our_id)

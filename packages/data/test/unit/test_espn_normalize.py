@@ -169,6 +169,8 @@ def test_normalize_conferences_names_come_from_the_identity_file() -> None:
     assert len(conferences) == 1
     assert conferences[0].conference_id == "big-ten"
     assert conferences[0].source_ids == {"espn": "7"}
+    assert conferences[0].name == "Big Ten"
+    assert conferences[0].abbreviation == "B10"
     with pytest.raises(IdentityError):
         normalize_conferences(Sport.MBB, rows, [{"id": "7"}, {"id": "8"}])
 
@@ -185,5 +187,17 @@ def test_wrongly_shaped_event_is_a_value_error(
         run(events, team_rows, conference_rows)
     events = copy.deepcopy(recorded_events(REGULAR))
     del events[0]["competitions"][0]["status"]
+    with pytest.raises(ValueError, match="not the expected shape"):
+        run(events, team_rows, conference_rows)
+
+
+def test_event_missing_its_competitors_is_a_value_error(
+    recorded_events: EventReader,
+    team_rows: dict[str, IdentityRow],
+    conference_rows: dict[str, IdentityRow],
+) -> None:
+    """Called directly, a wrongly shaped event is still the documented error."""
+    events = copy.deepcopy(recorded_events(REGULAR))
+    del events[0]["competitions"][0]["competitors"]
     with pytest.raises(ValueError, match="not the expected shape"):
         run(events, team_rows, conference_rows)
