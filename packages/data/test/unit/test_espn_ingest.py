@@ -9,7 +9,13 @@ from urllib.error import HTTPError, URLError
 import pytest
 
 from final_foursight_data.adapter import FetchRequest
-from final_foursight_data.espn import SCOREBOARD, SEASON, EspnAdapter
+from final_foursight_data.espn import (
+    SCOREBOARD,
+    SCOREBOARD_LIMIT,
+    SEASON,
+    EspnAdapter,
+    TruncatedResponseError,
+)
 from final_foursight_data.espn_ingest import (
     DEFAULT_REFETCH_DAYS,
     SeasonResult,
@@ -75,9 +81,10 @@ def run(
     fake: FakeEspn,
     today: date = LONG_AFTER,
     refetch_days: int = DEFAULT_REFETCH_DAYS,
+    fetched: datetime = FIXED_NOW,
 ) -> SeasonResult:
-    """Run one season against the fake source."""
-    adapter = EspnAdapter(opener=fake, now=lambda: FIXED_NOW)
+    """Run one season against the fake source, fetching at time `fetched`."""
+    adapter = EspnAdapter(opener=fake, now=lambda: fetched)
     return ingest_season(Sport.MBB, 2025, store, adapter, today, refetch_days)
 
 
@@ -128,13 +135,52 @@ def test_rerun_skips_completed_dates(tmp_path: Path) -> None:
 
 
 def test_recent_dates_are_fetched_again(tmp_path: Path) -> None:
-    """Dates within the refetch window are refreshed, older ones are not."""
+    """Dates fetched too soon after the game are refreshed, later ones are not."""
     store = LocalStorage(tmp_path)
     fake = FakeEspn()
-    run(store, fake)
+    run(store, fake, fetched=datetime(2025, 1, 4, 12, tzinfo=UTC))
     result = run(store, fake, today=date(2025, 1, 4), refetch_days=1)
     assert result.skipped == ["20250102"]
     assert result.stored == ["20250103", "20250104"]
+
+
+def test_failed_refresh_is_retried_after_the_window_passes(tmp_path: Path) -> None:
+    """A date whose refresh failed is not frozen at its early, stale fetch."""
+    store = LocalStorage(tmp_path)
+    fake = FakeEspn()
+    run(store, fake, fetched=datetime(2025, 1, 2, 23, tzinfo=UTC))
+    fake.failing = {"20250102"}
+    failed = run(store, fake, today=date(2025, 2, 1))
+    assert list(failed.failed) == ["20250102"]
+    fake.failing = set()
+    assert run(store, fake, today=date(2025, 2, 1)).stored == ["20250102"]
+
+
+def test_missing_metadata_is_not_settled(tmp_path: Path) -> None:
+    """Without a readable fetch time, a stored date is fetched again."""
+    store = LocalStorage(tmp_path)
+    fake = FakeEspn()
+    run(store, fake)
+    key = raw_key(Sport.MBB, SCOREBOARD, 2025, "20250103")
+    store.write(key.replace(".json.gz", ".meta.json"), b"not json")
+    assert run(store, fake).stored == ["20250103"]
+
+
+def test_truncated_scoreboard_stops_the_run(tmp_path: Path) -> None:
+    """A possibly cut-off scoreboard is never stored or skipped past."""
+    store = LocalStorage(tmp_path)
+    fake = FakeEspn()
+    event = {"id": "1", "season": {}, "competitions": []}
+    events = [event] * SCOREBOARD_LIMIT
+    fake.scoreboard = json.dumps({"events": events}).encode()
+    with pytest.raises(TruncatedResponseError):
+        run(store, fake)
+    assert not store.exists(raw_key(Sport.MBB, SCOREBOARD, 2025, "20250102"))
+
+
+def test_main_accepts_a_zero_refetch_window(patched_main: FakeEspn) -> None:
+    """Zero means only dates fetched on their own day are refreshed."""
+    assert main(["--sport", "mbb", "--season", "2025", "--refetch-days", "0"]) == 0
 
 
 def test_future_dates_are_not_requested(tmp_path: Path) -> None:

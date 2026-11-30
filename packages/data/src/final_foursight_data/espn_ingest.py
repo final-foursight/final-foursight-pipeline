@@ -48,9 +48,11 @@ log = logger.bind(source="espn")
 # these two hold games.
 REGULAR_SEASON_TYPE = "2"
 POSTSEASON_TYPE = "3"
-# Today and this many days before it are fetched again on every run, because
-# a late game can finish after the day's first fetch. Placeholder: check it
-# against how long ESPN takes to settle a final score.
+# A stored date counts as settled only if it was fetched more than this many
+# days after the game date, because a late game can finish and a score can be
+# corrected after the first fetch. Anything fetched sooner is fetched again on
+# the next run, so a failed refresh cannot leave it looking complete.
+# Placeholder: check it against how long ESPN takes to settle a final score.
 DEFAULT_REFETCH_DAYS = 2
 DATE_FORMAT = "%Y%m%d"
 
@@ -116,6 +118,31 @@ def store_raw(store: Storage, key: str, payload: RawPayload) -> None:
     # mtime=0 keeps the bytes identical for identical content. The data file
     # goes last so a crash above leaves no data file and the next run retries.
     store.write(key, gzip.compress(payload.content, mtime=0))
+
+
+def is_settled(store: Storage, key: str, game_date: date, refetch_days: int) -> bool:
+    """Say whether a stored date was fetched late enough to be left alone.
+
+    Args:
+        store: Where raw data is kept.
+        key: Where the compressed response is stored.
+        game_date: The date the scoreboard is for.
+        refetch_days: How many days after the game date a fetch must be made.
+
+    Returns:
+        True if the data file exists and its metadata shows it was fetched
+        more than `refetch_days` after `game_date`. A missing or unreadable
+        metadata file counts as not settled.
+    """
+    if not store.exists(key):
+        return False
+    meta_key = key.removesuffix(".json.gz") + ".meta.json"
+    try:
+        meta = json.loads(store.read(meta_key))
+        fetched_at = datetime.fromisoformat(meta["fetched_at"])
+    except (FileNotFoundError, KeyError, ValueError):
+        return False
+    return fetched_at.date() > game_date + timedelta(days=refetch_days)
 
 
 def read_raw(store: Storage, key: str) -> Any:  # noqa: ANN401 - decoded JSON
@@ -199,7 +226,8 @@ def ingest_season(
         store: Where raw data is kept.
         adapter: Fetches from ESPN.
         today: The current date. Dates after it are not requested.
-        refetch_days: Today and this many days before it are fetched again.
+        refetch_days: A stored date is fetched again unless it was fetched
+            more than this many days after the game date.
 
     Returns:
         Which dates were stored, skipped and failed.
@@ -210,13 +238,12 @@ def ingest_season(
     """
     first, last = season_dates(ensure_season(adapter, store, sport, season))
     last = min(last, today)
-    refetch_from = today - timedelta(days=refetch_days)
     result = SeasonResult()
     current = first
     while current <= last:
         stamp = current.strftime(DATE_FORMAT)
         key = raw_key(sport, SCOREBOARD, season, stamp)
-        if store.exists(key) and current < refetch_from:
+        if is_settled(store, key, current, refetch_days):
             result.skipped.append(stamp)
         else:
             fetch_one_day(adapter, store, sport, season, stamp, key, result)
