@@ -1,0 +1,190 @@
+"""The ESPN source adapter.
+
+ESPN's public site API serves one scoreboard per date. Each scoreboard event
+carries the final score, the neutral-site flag, both teams with their
+conference id, and for NCAA Tournament games the seed (`curatedRank.current`)
+and the region and round (in the event note headline).
+
+Two details found against real responses, and why they matter:
+
+- A plain `?dates=YYYYMMDD` request returns only a featured subset of games
+  (13 of 139 on 2025-01-04). Adding `groups=50&limit=400` returns every
+  Division I game, so every scoreboard request sends both.
+- A response with as many events as the limit may be cut off, so `parse` fails
+  loudly instead of quietly dropping games.
+
+`normalize` is not built yet. It waits on the canonical records for
+conferences and tournament entries.
+"""
+
+import json
+from collections.abc import Callable
+from datetime import UTC, datetime
+from typing import Any, ClassVar
+
+from loguru import logger
+
+from final_foursight_data.adapter import (
+    FetchRequest,
+    NormalizedBatch,
+    RawPayload,
+    SourceAdapter,
+)
+from final_foursight_data.http import fetch_bytes
+from final_foursight_data.rate_limit import RateLimiter
+from final_foursight_schemas import Sport
+
+log = logger.bind(source="espn")
+
+SITE_API = "https://site.api.espn.com/apis/site/v2/sports/basketball"
+CORE_API = "https://sports.core.api.espn.com/v2/sports/basketball/leagues"
+SPORT_PATHS: dict[Sport, str] = {
+    Sport.MBB: "mens-college-basketball",
+    Sport.WBB: "womens-college-basketball",
+}
+# ESPN's group id for all of NCAA Division I.
+DIVISION_I_GROUP = 50
+SCOREBOARD_LIMIT = 400
+# ESPN states no limit for this API. This is a courteous placeholder, to be
+# raised if ESPN ever answers 429, and lowered only with evidence it is safe.
+MIN_INTERVAL_SECONDS = 2.0
+SCOREBOARD = "scoreboard"
+SEASON = "season"
+DATE_PARAM = "date"
+
+
+class TruncatedResponseError(ValueError):
+    """Raised when a scoreboard has as many events as the request limit.
+
+    Such a response may have been cut off, so the run stops and the limit must
+    be raised before any date is stored.
+    """
+
+
+class EspnAdapter(SourceAdapter):
+    """Fetches and parses ESPN scoreboards and season resources.
+
+    Attributes:
+        name: The source name used in provenance and storage paths.
+        limiter: Spaces requests from each other.
+        opener: Fetches a URL and returns the body. Replaceable in tests.
+        now: Returns the current time. Replaceable in tests.
+    """
+
+    name: ClassVar[str] = "espn"
+
+    def __init__(
+        self,
+        limiter: RateLimiter | None = None,
+        opener: Callable[[str, RateLimiter], bytes] = fetch_bytes,
+        now: Callable[[], datetime] = lambda: datetime.now(UTC),
+    ) -> None:
+        """Create an adapter.
+
+        Args:
+            limiter: Request spacing. Defaults to `MIN_INTERVAL_SECONDS`.
+            opener: Fetches a URL and returns the body bytes.
+            now: Returns the current time, timezone-aware.
+        """
+        self.limiter = limiter or RateLimiter(MIN_INTERVAL_SECONDS)
+        self.opener = opener
+        self.now = now
+
+    @staticmethod
+    def url(request: FetchRequest) -> str:
+        """Build the request URL.
+
+        Args:
+            request: A "scoreboard" request with a `date` parameter, or a
+                "season" request.
+
+        Returns:
+            The full URL.
+
+        Raises:
+            ValueError: If the resource is unknown or the date is missing.
+        """
+        path = SPORT_PATHS[request.sport]
+        if request.resource == SCOREBOARD:
+            date = request.params.get(DATE_PARAM)
+            if not date:
+                msg = "a scoreboard request needs a 'date' parameter (YYYYMMDD)"
+                raise ValueError(msg)
+            return (
+                f"{SITE_API}/{path}/scoreboard?dates={date}"
+                f"&groups={DIVISION_I_GROUP}&limit={SCOREBOARD_LIMIT}"
+            )
+        if request.resource == SEASON:
+            return f"{CORE_API}/{path}/seasons/{request.season}"
+        msg = f"unknown ESPN resource: {request.resource!r}"
+        raise ValueError(msg)
+
+    def fetch(self, request: FetchRequest) -> RawPayload:
+        """Fetch one ESPN resource.
+
+        Args:
+            request: What to fetch.
+
+        Returns:
+            The response bytes exactly as received.
+
+        Raises:
+            HardStopError: If ESPN answers 403 or 429.
+        """
+        url = self.url(request)
+        fetched_at = self.now()
+        content = self.opener(url, self.limiter)
+        return RawPayload(
+            source=self.name, request=request, fetched_at=fetched_at, content=content
+        )
+
+    def parse(self, payload: RawPayload) -> list[dict[str, Any]]:
+        """Turn a payload into ESPN's own records.
+
+        A scoreboard becomes one record per event. A season resource becomes a
+        single record. Events missing an id, season or competition are skipped
+        with a warning, because ESPN sometimes lists empty placeholders.
+
+        Args:
+            payload: A payload returned by `fetch`.
+
+        Returns:
+            The records, in ESPN's own shape.
+
+        Raises:
+            TruncatedResponseError: If a scoreboard reached the request limit.
+            ValueError: If the body is not the expected JSON.
+        """
+        body = json.loads(payload.content)
+        if payload.request.resource == SEASON:
+            return [body]
+        events = body["events"]
+        if len(events) >= SCOREBOARD_LIMIT:
+            msg = (
+                f"scoreboard has {len(events)} events, at the limit of "
+                f"{SCOREBOARD_LIMIT}: it may be cut off"
+            )
+            raise TruncatedResponseError(msg)
+        complete = [
+            event
+            for event in events
+            if "id" in event and "season" in event and "competitions" in event
+        ]
+        if skipped := len(events) - len(complete):
+            log.warning("skipped {} malformed event(s)", skipped)
+        return complete
+
+    def normalize(
+        self, records: list[dict[str, Any]], request: FetchRequest
+    ) -> NormalizedBatch:
+        """Not built yet.
+
+        Args:
+            records: Records returned by `parse`.
+            request: The request that produced them.
+
+        Raises:
+            NotImplementedError: Always, until the canonical records land.
+        """
+        msg = "ESPN normalization waits on the conference and tournament records"
+        raise NotImplementedError(msg)

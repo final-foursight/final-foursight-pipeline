@@ -1,0 +1,248 @@
+"""Tests for the resumable ESPN ingestion job, using recorded responses."""
+
+import gzip
+import json
+from datetime import UTC, date, datetime
+from pathlib import Path
+from urllib.error import HTTPError, URLError
+
+import pytest
+
+from final_foursight_data.adapter import FetchRequest
+from final_foursight_data.espn import SCOREBOARD, SEASON, EspnAdapter
+from final_foursight_data.espn_ingest import (
+    DEFAULT_REFETCH_DAYS,
+    SeasonResult,
+    ensure_season,
+    ingest_season,
+    main,
+    make_adapter,
+    raw_key,
+    read_raw,
+    season_dates,
+)
+from final_foursight_data.rate_limit import HardStopError, RateLimiter
+from final_foursight_schemas import Sport
+from final_foursight_storage import LocalStorage
+
+FIXTURES = Path(__file__).parent.parent / "fixtures"
+FIXED_NOW = datetime(2026, 11, 30, 12, 0, tzinfo=UTC)
+LONG_AFTER = date(2030, 1, 1)
+
+
+class FakeEspn:
+    """Serves recorded responses by URL and counts every request.
+
+    Attributes:
+        season: The season resource to serve.
+        failing: Dates answered with a server error.
+        raising: An exception raised for every scoreboard, if set.
+        urls: Every URL requested, in order.
+    """
+
+    def __init__(self, first: str = "2025-01-02", last: str = "2025-01-04") -> None:
+        """Serve a season that runs from `first` to `last`."""
+        season = json.loads((FIXTURES / "espn_season_2025.json").read_text())
+        for item in season["types"]["items"]:
+            if item["id"] == "2":
+                item["startDate"] = f"{first}T08:00Z"
+            if item["id"] == "3":
+                item["endDate"] = f"{last}T06:59Z"
+        self.season = season
+        self.scoreboard = (FIXTURES / "espn_scoreboard_regular_2025.json").read_bytes()
+        self.failing: set[str] = set()
+        self.raising: Exception | None = None
+        self.urls: list[str] = []
+
+    def __call__(self, url: str, limiter: RateLimiter) -> bytes:
+        """Return the body for a URL, or raise as ESPN would."""
+        self.urls.append(url)
+        if "/seasons/" in url:
+            return json.dumps(self.season).encode()
+        if self.raising:
+            raise self.raising
+        if any(f"dates={stamp}" in url for stamp in self.failing):
+            raise HTTPError(url, 504, "Gateway Timeout", None, None)  # type: ignore[arg-type]
+        return self.scoreboard
+
+    def scoreboard_urls(self) -> list[str]:
+        """The scoreboard URLs requested so far."""
+        return [u for u in self.urls if "/scoreboard" in u]
+
+
+def run(
+    store: LocalStorage,
+    fake: FakeEspn,
+    today: date = LONG_AFTER,
+    refetch_days: int = DEFAULT_REFETCH_DAYS,
+) -> SeasonResult:
+    """Run one season against the fake source."""
+    adapter = EspnAdapter(opener=fake, now=lambda: FIXED_NOW)
+    return ingest_season(Sport.MBB, 2025, store, adapter, today, refetch_days)
+
+
+def test_season_dates_span_regular_season_to_postseason_end() -> None:
+    """The range skips the preseason and offseason."""
+    season = json.loads((FIXTURES / "espn_season_2025.json").read_text())
+    assert season_dates(season) == (date(2024, 11, 4), date(2025, 4, 9))
+
+
+def test_season_dates_reject_a_season_with_no_games() -> None:
+    """An old season without the needed types says why."""
+    with pytest.raises(ValueError, match="no season type"):
+        season_dates({"year": 1990, "types": {"items": [{"id": "1"}]}})
+
+
+def test_first_run_stores_every_date_gzipped(tmp_path: Path) -> None:
+    """Each date lands compressed, with a metadata file beside it."""
+    store = LocalStorage(tmp_path)
+    result = run(store, FakeEspn())
+    assert result.stored == ["20250102", "20250103", "20250104"]
+    key = raw_key(Sport.MBB, SCOREBOARD, 2025, "20250103")
+    assert store.read(key)[:2] == b"\x1f\x8b"
+    assert len(read_raw(store, key)["events"]) == 3
+    meta = json.loads(store.read(key.replace(".json.gz", ".meta.json")))
+    assert meta["fetched_at"] == FIXED_NOW.isoformat()
+    assert "dates=20250103&groups=50&limit=400" in meta["url"]
+
+
+def test_stored_bytes_are_exactly_what_was_received(tmp_path: Path) -> None:
+    """Compression is lossless, so the raw response is kept as received."""
+    store = LocalStorage(tmp_path)
+    fake = FakeEspn()
+    run(store, fake)
+    key = raw_key(Sport.MBB, SCOREBOARD, 2025, "20250102")
+    assert gzip.decompress(store.read(key)) == fake.scoreboard
+
+
+def test_rerun_skips_completed_dates(tmp_path: Path) -> None:
+    """A second run fetches nothing, not even the season resource."""
+    store = LocalStorage(tmp_path)
+    fake = FakeEspn()
+    run(store, fake)
+    requests_after_first = len(fake.urls)
+    result = run(store, fake)
+    assert result.stored == []
+    assert result.skipped == ["20250102", "20250103", "20250104"]
+    assert len(fake.urls) == requests_after_first
+
+
+def test_recent_dates_are_fetched_again(tmp_path: Path) -> None:
+    """Dates within the refetch window are refreshed, older ones are not."""
+    store = LocalStorage(tmp_path)
+    fake = FakeEspn()
+    run(store, fake)
+    result = run(store, fake, today=date(2025, 1, 4), refetch_days=1)
+    assert result.skipped == ["20250102"]
+    assert result.stored == ["20250103", "20250104"]
+
+
+def test_future_dates_are_not_requested(tmp_path: Path) -> None:
+    """A season still in progress stops at today."""
+    fake = FakeEspn(last="2025-04-09")
+    result = run(LocalStorage(tmp_path), fake, today=date(2025, 1, 3))
+    assert result.stored == ["20250102", "20250103"]
+
+
+def test_failed_date_is_recorded_and_the_rest_continue(tmp_path: Path) -> None:
+    """A server error on one date does not lose the season."""
+    store = LocalStorage(tmp_path)
+    fake = FakeEspn()
+    fake.failing = {"20250103"}
+    result = run(store, fake)
+    assert result.stored == ["20250102", "20250104"]
+    assert list(result.failed) == ["20250103"]
+    assert not store.exists(raw_key(Sport.MBB, SCOREBOARD, 2025, "20250103"))
+    fake.failing = set()
+    assert run(store, fake).stored == ["20250103"]
+
+
+def test_a_block_stops_the_run(tmp_path: Path) -> None:
+    """A 403 or 429 is never retried and never recorded as one more failure."""
+    fake = FakeEspn()
+    fake.raising = HardStopError("429")
+    with pytest.raises(HardStopError):
+        run(LocalStorage(tmp_path), fake)
+    assert len(fake.scoreboard_urls()) == 1
+
+
+def test_connection_error_is_a_failed_date(tmp_path: Path) -> None:
+    """A dropped connection is retried on the next run, not fatal."""
+    fake = FakeEspn()
+    fake.raising = URLError("connection reset")
+    result = run(LocalStorage(tmp_path), fake)
+    assert sorted(result.failed) == ["20250102", "20250103", "20250104"]
+
+
+def test_season_resource_is_stored_once(tmp_path: Path) -> None:
+    """The season resource is fetched on first use and read back after."""
+    store = LocalStorage(tmp_path)
+    fake = FakeEspn()
+    adapter = EspnAdapter(opener=fake, now=lambda: FIXED_NOW)
+    first = ensure_season(adapter, store, Sport.MBB, 2025)
+    second = ensure_season(adapter, store, Sport.MBB, 2025)
+    assert first == second
+    assert len([u for u in fake.urls if "/seasons/" in u]) == 1
+    assert store.exists(raw_key(Sport.MBB, SEASON, 2025, "2025"))
+
+
+def test_adapter_request_matches_fetch_request() -> None:
+    """The job asks for the scoreboard resource with a date parameter."""
+    request = FetchRequest(Sport.MBB, 2025, SCOREBOARD, {"date": "20250102"})
+    assert "dates=20250102" in EspnAdapter.url(request)
+
+
+@pytest.fixture
+def patched_main(tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> FakeEspn:
+    """Point `main` at a local folder and a fake ESPN."""
+    monkeypatch.setenv("FOURSIGHT_STORAGE_URL", str(tmp_path))
+    fake = FakeEspn()
+    monkeypatch.setattr(
+        "final_foursight_data.espn_ingest.make_adapter",
+        lambda: EspnAdapter(opener=fake, now=lambda: FIXED_NOW),
+    )
+    return fake
+
+
+def test_main_exit_zero_then_logs_to_stderr(
+    patched_main: FakeEspn, capsys: pytest.CaptureFixture[str]
+) -> None:
+    """A clean run exits 0 and logs its summary to stderr, not stdout."""
+    assert main(["--sport", "mbb", "--season", "2025"]) == 0
+    captured = capsys.readouterr()
+    assert "3 stored, 0 skipped, 0 failed" in captured.err
+    assert captured.out == ""
+
+
+def test_main_exit_three_when_some_dates_failed(patched_main: FakeEspn) -> None:
+    """Failed dates are retryable, so they get their own exit code."""
+    patched_main.failing = {"20250103"}
+    assert main(["--sport", "mbb", "--season", "2025"]) == 3
+
+
+@pytest.mark.parametrize(
+    ("raised", "code"),
+    [(HardStopError("429"), 2), (URLError("down"), 3)],
+)
+def test_main_block_exits_two(
+    patched_main: FakeEspn, raised: Exception, code: int
+) -> None:
+    """A block exits 2. Other scoreboard errors are failed dates."""
+    patched_main.raising = raised
+    assert main(["--sport", "mbb", "--season", "2025"]) == code
+
+
+def test_main_bad_season_exits_one(
+    patched_main: FakeEspn, capsys: pytest.CaptureFixture[str]
+) -> None:
+    """A season with no usable dates is an unexpected response."""
+    patched_main.season = {"year": 1990, "types": {"items": []}}
+    assert main(["--sport", "mbb", "--season", "1990"]) == 1
+    assert "no season type" in capsys.readouterr().err
+
+
+def test_make_adapter_builds_the_real_adapter() -> None:
+    """The command line's adapter is the ESPN adapter at its default pace."""
+    adapter = make_adapter()
+    assert isinstance(adapter, EspnAdapter)
+    assert adapter.limiter.min_interval_seconds > 0
