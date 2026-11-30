@@ -115,8 +115,14 @@ def load_identity(
 
     Returns:
         The rows keyed by ESPN id.
+
+    Raises:
+        IdentityError: If the sport has no identity file, or it is invalid.
     """
     file = path or identity_path(sport, kind)
+    if not file.is_file():
+        msg = f"no {kind} identity file for {sport.value}: expected {file.name}"
+        raise IdentityError(msg)
     return parse_identity(file.read_text(encoding="utf-8"))
 
 

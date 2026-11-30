@@ -39,6 +39,27 @@ POSTSEASON_TYPE = 3
 STAMP_FORMAT = "%Y%m%d"
 
 
+def is_usable_event(event: object) -> bool:
+    """Say whether a scoreboard event has the parts every reader needs.
+
+    ESPN sometimes lists placeholder events with no id, season or
+    competition. They are stored as received but never read as games.
+
+    Args:
+        event: One entry of a scoreboard's `events` list.
+
+    Returns:
+        True if it has an id, a season and a non-empty list of competitions.
+    """
+    return (
+        isinstance(event, dict)
+        and "id" in event
+        and "season" in event
+        and bool(event.get("competitions"))
+        and isinstance(event["competitions"], list)
+    )
+
+
 def game_id(sport: Sport, day: date, team_a: str, team_b: str) -> str:
     """Build our permanent id for a game.
 

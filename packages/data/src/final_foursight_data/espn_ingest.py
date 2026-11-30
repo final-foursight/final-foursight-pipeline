@@ -392,6 +392,10 @@ def ingest_groups(
         try:
             payload = adapter.fetch(request)
             listing = adapter.parse(payload)[0]
+            # Checked before storing, so a bad list is not cached for later runs.
+            if not isinstance(listing.get("items"), list):
+                msg = "the conference list has no items"
+                raise ValueError(msg)
         except HardStopError:
             raise
         except (*TRANSPORT_ERRORS, ValueError) as error:
@@ -443,7 +447,11 @@ def fetch_group(
         payload = adapter.fetch(
             FetchRequest(sport, season, GROUP, {GROUP_ID_PARAM: group_id})
         )
-        adapter.parse(payload)
+        record = adapter.parse(payload)[0]
+        # Checked before storing, so a wrong or empty group is not cached.
+        if str(record.get("id")) != group_id:
+            msg = f"asked for group {group_id}, got {record.get('id')!r}"
+            raise ValueError(msg)
     except HardStopError:
         raise
     except (*TRANSPORT_ERRORS, ValueError) as error:

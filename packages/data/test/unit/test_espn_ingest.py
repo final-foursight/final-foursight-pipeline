@@ -406,14 +406,45 @@ def test_failed_group_is_recorded_and_the_rest_continue(tmp_path: Path) -> None:
 
 def test_failed_group_list_is_recorded(tmp_path: Path) -> None:
     """If the conference list cannot be fetched, nothing else is attempted."""
-    fake = FakeEspn()
-    adapter = EspnAdapter(
-        opener=lambda url, limiter: (_ for _ in ()).throw(URLError("down")),
-        now=lambda: FIXED_NOW,
-    )
+    requested: list[str] = []
+
+    def down(url: str, limiter: RateLimiter) -> bytes:
+        requested.append(url)
+        raise URLError("down")
+
+    adapter = EspnAdapter(opener=down, now=lambda: FIXED_NOW)
     result = ingest_groups(Sport.MBB, 2025, LocalStorage(tmp_path), adapter)
     assert list(result.failed) == ["groups"]
-    assert fake.urls == []
+    assert len(requested) == 1
+    assert requested[0].endswith("/children?limit=100")
+
+
+def test_a_conference_list_without_items_is_not_cached(tmp_path: Path) -> None:
+    """A malformed list is a failure and is fetched again next time."""
+    fake = FakeEspn()
+    fake.groups = {"count": 0}
+    store = LocalStorage(tmp_path)
+    adapter = EspnAdapter(opener=fake, now=lambda: FIXED_NOW)
+    result = ingest_groups(Sport.MBB, 2025, store, adapter)
+    assert list(result.failed) == ["groups"]
+    assert not store.exists(raw_key(Sport.MBB, GROUPS, 2025, "children"))
+
+
+def test_a_group_with_the_wrong_id_is_not_cached(tmp_path: Path) -> None:
+    """ESPN answering for another conference is a failure, not stored data."""
+    fake = FakeEspn()
+    real = fake.__call__
+
+    def wrong(url: str, limiter: RateLimiter) -> bytes:
+        if url.endswith("/groups/7"):
+            return json.dumps({"id": "99"}).encode()
+        return real(url, limiter)
+
+    store = LocalStorage(tmp_path)
+    adapter = EspnAdapter(opener=wrong, now=lambda: FIXED_NOW)
+    result = ingest_groups(Sport.MBB, 2025, store, adapter)
+    assert list(result.failed) == ["7"]
+    assert not store.exists(raw_key(Sport.MBB, GROUPS, 2025, "7"))
 
 
 def test_a_block_on_groups_stops_the_run(tmp_path: Path) -> None:

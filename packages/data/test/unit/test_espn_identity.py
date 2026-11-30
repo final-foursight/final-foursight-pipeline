@@ -100,3 +100,14 @@ def test_main_prints_rows_for_unknown_ids(
     assert store.list_keys() == before
     assert main(["--sport", "mbb", "--season", "2025", "--kind", "teams"]) == 0
     assert "tennessee,Tennessee,TENN,2633" in capsys.readouterr().out
+
+
+def test_main_reports_a_sport_without_identity_files(
+    store: LocalStorage,
+    monkeypatch: pytest.MonkeyPatch,
+    capsys: pytest.CaptureFixture[str],
+) -> None:
+    """Drafting for women's data exits 1 with a message, not a traceback."""
+    monkeypatch.setenv("FOURSIGHT_STORAGE_URL", str(store.root))
+    assert main(["--sport", "wbb", "--season", "2025", "--kind", "teams"]) == 1
+    assert "no teams identity file for wbb" in capsys.readouterr().err

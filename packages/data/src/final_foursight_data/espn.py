@@ -32,6 +32,7 @@ from final_foursight_data.adapter import (
     SourceAdapter,
 )
 from final_foursight_data.espn_normalize import (
+    is_usable_event,
     normalize_conferences,
     normalize_scoreboard,
 )
@@ -207,14 +208,7 @@ class EspnAdapter(SourceAdapter):
                 f"{SCOREBOARD_LIMIT}: it may be cut off"
             )
             raise TruncatedResponseError(msg)
-        complete = [
-            event
-            for event in events
-            if isinstance(event, dict)
-            and "id" in event
-            and "season" in event
-            and "competitions" in event
-        ]
+        complete = [event for event in events if is_usable_event(event)]
         if skipped := len(events) - len(complete):
             log.warning("skipped {} malformed event(s)", skipped)
         return complete

@@ -106,3 +106,9 @@ def test_format_rows_writes_header_free_csv() -> None:
     """The output can be appended to a file as it is."""
     rows = [IdentityRow("duke", "Duke", "DUKE", "150")]
     assert format_rows(rows) == "duke,Duke,DUKE,150\n"
+
+
+def test_a_sport_without_identity_files_is_a_clear_error() -> None:
+    """Women's identity files do not exist yet, and the error says so."""
+    with pytest.raises(IdentityError, match="no teams identity file for wbb"):
+        load_identity(Sport.WBB, "teams")

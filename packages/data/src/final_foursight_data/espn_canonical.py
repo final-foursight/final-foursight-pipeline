@@ -86,10 +86,21 @@ def build_season(
 
     Raises:
         IdentityError: If a team or conference is missing from an identity file.
-        ValueError: If two games get the same id, or a scoreboard is unusable.
+        ValueError: If no raw data is stored for the season, two games get the
+            same id, or a scoreboard is unusable.
     """
+    scoreboards = read_scoreboards(store, sport, season)
+    groups = read_groups(store, sport, season)
+    # Refuse to build from nothing, so a wrong storage target or a run before
+    # ingestion cannot overwrite a good season with empty tables.
+    if not scoreboards or not groups:
+        msg = (
+            f"{sport.value} {season}: found {len(scoreboards)} stored scoreboards "
+            f"and {len(groups)} conferences. Run ingest-espn for this season first."
+        )
+        raise ValueError(msg)
     games, team_records, memberships = {}, {}, {}
-    for stamp, events in read_scoreboards(store, sport, season).items():
+    for stamp, events in scoreboards.items():
         batch = normalize_scoreboard(events, sport, season, stamp, teams, conferences)
         for game in batch.games:
             if game.game_id in games:
@@ -98,9 +109,7 @@ def build_season(
             games[game.game_id] = game
         team_records.update({team.team_id: team for team in batch.teams})
         memberships.update({(m.team_id, m.conference_id): m for m in batch.memberships})
-    conference_records = normalize_conferences(
-        sport, conferences, read_groups(store, sport, season)
-    )
+    conference_records = normalize_conferences(sport, conferences, groups)
     members = {team_id for team_id, _ in memberships}
     per_team = Counter(team_id for team_id, _ in memberships)
     non_division_i = sum(

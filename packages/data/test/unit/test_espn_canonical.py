@@ -186,3 +186,41 @@ def test_main_warns_about_split_teams(
 def test_identity_error_is_a_value_error() -> None:
     """The job catches missing identities as bad data."""
     assert issubclass(IdentityError, ValueError)
+
+
+def test_build_refuses_a_season_with_no_raw_data(
+    tmp_path: Path,
+    team_rows: dict[str, IdentityRow],
+    conference_rows: dict[str, IdentityRow],
+) -> None:
+    """An empty store cannot produce tables that overwrite good ones."""
+    with pytest.raises(ValueError, match="Run ingest-espn"):
+        build_season(
+            LocalStorage(tmp_path), Sport.MBB, 2025, team_rows, conference_rows
+        )
+
+
+def test_build_refuses_a_season_with_no_conferences(
+    raw_store: LocalStorage,
+    team_rows: dict[str, IdentityRow],
+    conference_rows: dict[str, IdentityRow],
+) -> None:
+    """Scoreboards alone are not a complete season."""
+    for key in raw_store.list_keys(f"raw/mbb/espn/{GROUPS}"):
+        raw_store.delete(key)
+    with pytest.raises(ValueError, match="0 conferences"):
+        build_season(raw_store, Sport.MBB, 2025, team_rows, conference_rows)
+
+
+def test_placeholder_events_are_ignored(
+    recorded_events: EventReader,
+    raw_store: LocalStorage,
+    team_rows: dict[str, IdentityRow],
+    conference_rows: dict[str, IdentityRow],
+) -> None:
+    """Stored placeholders are skipped, as the adapter skips them."""
+    events = recorded_events(REGULAR)
+    junk = [{"uid": "x"}, {"id": "1", "season": {}, "competitions": []}]
+    put_scoreboard(raw_store, "20250104", [*events, *junk])
+    tables = build_season(raw_store, Sport.MBB, 2025, team_rows, conference_rows)
+    assert len(tables.batch.games) == 5
