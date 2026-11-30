@@ -552,10 +552,14 @@ version = "0.0.0"
 source = { editable = "packages/data" }
 dependencies = [
     { name = "final-foursight-schemas" },
+    { name = "final-foursight-storage" },
 ]
 
 [package.metadata]
-requires-dist = [{ name = "final-foursight-schemas", editable = "packages/schemas" }]
+requires-dist = [
+    { name = "final-foursight-schemas", editable = "packages/schemas" },
+    { name = "final-foursight-storage", editable = "packages/storage" },
+]
 
 [[package]]
 name = "final-foursight-pipeline"

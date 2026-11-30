@@ -1,0 +1,54 @@
+{
+ "sport": "Men's Basketball",
+ "title": "NCAA Men's Basketball NET Rankings",
+ "updated": "Through Games Apr. 06 2026",
+ "page": 1,
+ "pages": 1,
+ "data": [
+  {
+   "Rank": "1",
+   "School": "Michigan",
+   "Record": "37-3",
+   "Conf": "Big Ten",
+   "Road": "11-0",
+   "Neutral": "12-2",
+   "Home": "14-1",
+   "Non-Div I": "0-0",
+   "Prev": "2",
+   "Quad 1": "21-3",
+   "Quad 2": "7-0",
+   "Quad 3": "6-0",
+   "Quad 4": "3-0"
+  },
+  {
+   "Rank": "2",
+   "School": "Duke",
+   "Record": "35-3",
+   "Conf": "ACC",
+   "Road": "10-1",
+   "Neutral": "10-2",
+   "Home": "15-0",
+   "Non-Div I": "0-0",
+   "Prev": "1",
+   "Quad 1": "19-3",
+   "Quad 2": "6-0",
+   "Quad 3": "3-0",
+   "Quad 4": "7-0"
+  },
+  {
+   "Rank": "3",
+   "School": "Arizona",
+   "Record": "36-3",
+   "Conf": "Big 12",
+   "Road": "9-1",
+   "Neutral": "11-1",
+   "Home": "16-1",
+   "Non-Div I": "0-0",
+   "Prev": "3",
+   "Quad 1": "19-3",
+   "Quad 2": "7-0",
+   "Quad 3": "3-0",
+   "Quad 4": "7-0"
+  }
+ ]
+}
