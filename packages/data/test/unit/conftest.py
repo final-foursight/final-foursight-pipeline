@@ -58,7 +58,7 @@ def team_rows() -> dict[str, IdentityRow]:
         for event in read_events(name)
         for c in event["competitions"][0]["competitors"]
     }
-    return {row.espn_id: row for row in draft_rows(seen, {})}
+    return {draft.source_key: draft.row for draft in draft_rows(seen, {})}
 
 
 @pytest.fixture
@@ -70,4 +70,4 @@ def conference_rows() -> dict[str, IdentityRow]:
         for event in read_events(name)
         for c in event["competitions"][0]["competitors"]
     }
-    return {i: IdentityRow(f"conf-{i}", f"Conference {i}", f"c{i}", i) for i in ids}
+    return {i: IdentityRow(f"conf-{i}", f"Conference {i}", f"c{i}") for i in ids}

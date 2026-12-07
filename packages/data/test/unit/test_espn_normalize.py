@@ -33,9 +33,9 @@ def run(
 
 def test_game_id_ignores_home_and_away_but_not_the_date() -> None:
     """The same game gets the same id from any source."""
-    one = game_id(Sport.MBB, date(2025, 1, 4), "duke", "unc")
-    assert one == game_id(Sport.MBB, date(2025, 1, 4), "unc", "duke")
-    assert one != game_id(Sport.MBB, date(2025, 1, 5), "duke", "unc")
+    one = game_id(Sport.MBB, date(2025, 1, 4), "illinois", "indiana")
+    assert one == game_id(Sport.MBB, date(2025, 1, 4), "indiana", "illinois")
+    assert one != game_id(Sport.MBB, date(2025, 1, 5), "illinois", "indiana")
     assert one.startswith("mbb-")
 
 
@@ -164,7 +164,7 @@ def test_event_without_both_sides_fails(
 
 def test_normalize_conferences_names_come_from_the_identity_file() -> None:
     """One conference per group, with our id and ESPN's id."""
-    rows = {"7": IdentityRow("big-ten", "Big Ten", "B10", "7")}
+    rows = {"7": IdentityRow("big-ten", "Big Ten", "B10")}
     conferences = normalize_conferences(Sport.MBB, rows, [{"id": "7"}])
     assert len(conferences) == 1
     assert conferences[0].conference_id == "big-ten"

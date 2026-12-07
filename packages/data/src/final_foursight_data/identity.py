@@ -1,18 +1,20 @@
-"""Reviewed identity files: our permanent ids for each source's own ids.
+"""Reviewed identity files: our permanent ids and each source's keys for them.
 
 Every team and conference has a slug id of our own, such as `duke` or
-`big-ten`, that never changes. A reviewed CSV file per sport maps each source's
-id to that slug, so a team that a source renames keeps its id, and two teams
-with similar names are never merged by accident. Normalizing fails loudly on
-any id that is missing from the file, so every new team or conference is a
-reviewed addition.
+`big-ten`, that never changes. Two reviewed CSV files per sport and kind hold
+the identity, so a team a source renames keeps its id and two teams with
+similar names are never merged by accident:
 
-The files live in `final_foursight_data/identity/` and are named
-`{sport}_teams.csv` and `{sport}_conferences.csv`. Their columns are:
+- `{sport}_{kind}.csv` with columns `id,name,abbreviation` lists each team or
+  conference once.
+- `{sport}_{kind}_sources.csv` with columns `id,source,source_key` maps each
+  source's own id or name to that slug. One slug may have several keys from the
+  same source, such as two spellings, and any number of sources.
 
-    id,name,abbreviation,espn_id
-
-The `draft-identity` command in `espn_identity.py` proposes rows for new ids.
+Here `kind` is "teams" or "conferences". Normalizing fails loudly on any key
+that the files do not know, so every new team, conference or spelling is a
+reviewed addition. The files live in `final_foursight_data/identity/`. The
+`draft-identity` command in `draft_identity.py` proposes rows.
 """
 
 import csv
@@ -27,44 +29,102 @@ from pathlib import Path
 from final_foursight_schemas import Sport
 
 SLUG_PATTERN = re.compile(r"^[a-z0-9]+(-[a-z0-9]+)*$")
+# A leading =, +, - or @ would be run as a formula by a spreadsheet, and these
+# files are reviewed in one.
 FORMULA_STARTS = ("=", "+", "-", "@")
-COLUMNS = ("id", "name", "abbreviation", "espn_id")
+IDENTITY_COLUMNS = ("id", "name", "abbreviation")
+SOURCE_COLUMNS = ("id", "source", "source_key")
 KINDS = ("teams", "conferences")
+ESPN = "espn"
+NCAA_NET = "ncaa-net"
 
 
 class IdentityError(ValueError):
-    """Raised when an identity file is invalid or lacks an id a source used."""
+    """Raised when an identity file is invalid or lacks a key a source used."""
 
 
 @dataclass(frozen=True)
 class IdentityRow:
-    """One line of an identity file.
+    """One team or conference.
 
     Attributes:
         our_id: Our permanent slug id.
         name: The display name.
         abbreviation: A short name, or empty if there is none.
-        espn_id: ESPN's own id for the team or conference.
     """
 
     our_id: str
     name: str
     abbreviation: str
-    espn_id: str
 
 
-def identity_path(sport: Sport, kind: str) -> Path:
+@dataclass(frozen=True)
+class SourceKey:
+    """One source's own key for a team or conference.
+
+    Attributes:
+        our_id: Our slug id it maps to.
+        source: The source name, such as "espn" or "ncaa-net".
+        source_key: The source's own id or name.
+    """
+
+    our_id: str
+    source: str
+    source_key: str
+
+
+@dataclass(frozen=True)
+class Draft:
+    """A proposed new identity row and the source key that prompted it.
+
+    Attributes:
+        row: The proposed identity row.
+        source_key: The source's own id or name for it.
+    """
+
+    row: IdentityRow
+    source_key: str
+
+
+def identity_path(sport: Sport, kind: str, sources: bool = False) -> Path:
     """Locate a bundled identity file.
 
     Args:
         sport: Which sport.
         kind: "teams" or "conferences".
+        sources: Give the source key file instead of the identity file.
 
     Returns:
         The path to the CSV file inside the package.
     """
     folder = resources.files("final_foursight_data") / "identity"
-    return Path(str(folder / f"{sport.value}_{kind}.csv"))
+    suffix = "_sources" if sources else ""
+    return Path(str(folder / f"{sport.value}_{kind}{suffix}.csv"))
+
+
+def read_csv(text: str, columns: tuple[str, ...]) -> list[dict[str, str]]:
+    """Read CSV text whose header must match the given columns exactly.
+
+    Args:
+        text: The file contents, with a header row.
+        columns: The expected header.
+
+    Returns:
+        One dict per line.
+
+    Raises:
+        IdentityError: If the header differs, or a field starts like a formula.
+    """
+    reader = csv.DictReader(io.StringIO(text))
+    if tuple(reader.fieldnames or ()) != columns:
+        msg = f"identity file columns must be {columns}, got {reader.fieldnames}"
+        raise IdentityError(msg)
+    lines = list(reader)
+    for line in lines:
+        if any(str(value)[:1] in FORMULA_STARTS for value in line.values()):
+            msg = f"row {line['id']!r} has a field that starts like a formula"
+            raise IdentityError(msg)
+    return lines
 
 
 def parse_identity(text: str) -> dict[str, IdentityRow]:
@@ -74,82 +134,129 @@ def parse_identity(text: str) -> dict[str, IdentityRow]:
         text: The file contents, with a header row.
 
     Returns:
-        The rows keyed by ESPN id.
+        The rows keyed by our id.
 
     Raises:
         IdentityError: If a column is missing, a slug is malformed, a name
             starts like a spreadsheet formula, or an id appears twice.
     """
-    reader = csv.DictReader(io.StringIO(text))
-    if tuple(reader.fieldnames or ()) != COLUMNS:
-        msg = f"identity file columns must be {COLUMNS}, got {reader.fieldnames}"
-        raise IdentityError(msg)
     rows: dict[str, IdentityRow] = {}
-    seen_ids: set[str] = set()
-    for line in reader:
-        row = IdentityRow(
-            line["id"], line["name"], line["abbreviation"], line["espn_id"]
-        )
+    for line in read_csv(text, IDENTITY_COLUMNS):
+        row = IdentityRow(line["id"], line["name"], line["abbreviation"])
         if not SLUG_PATTERN.match(row.our_id):
             msg = f"id {row.our_id!r} is not a lowercase slug"
             raise IdentityError(msg)
-        # A leading =, +, - or @ would be run as a formula by a spreadsheet,
-        # and these files are reviewed in one.
-        if any(f[:1] in FORMULA_STARTS for f in (row.name, row.abbreviation)):
-            msg = f"row {row.our_id!r} has a name that starts like a formula"
+        if not row.name:
+            msg = f"row {row.our_id!r} needs a name"
             raise IdentityError(msg)
-        if not row.name or not row.espn_id:
-            msg = f"row {row.our_id!r} needs a name and an espn_id"
+        if row.our_id in rows:
+            msg = f"duplicate id in identity file: {row.our_id!r}"
             raise IdentityError(msg)
-        if row.our_id in seen_ids or row.espn_id in rows:
-            msg = f"duplicate id in identity file: {row.our_id!r} / {row.espn_id!r}"
-            raise IdentityError(msg)
-        seen_ids.add(row.our_id)
-        rows[row.espn_id] = row
+        rows[row.our_id] = row
     return rows
 
 
+def parse_sources(text: str, known_ids: Iterable[str]) -> list[SourceKey]:
+    """Read source key rows from CSV text.
+
+    Args:
+        text: The file contents, with a header row.
+        known_ids: The ids in the identity file, which every row must use.
+
+    Returns:
+        The rows in file order.
+
+    Raises:
+        IdentityError: If a column is missing, a row names an unknown id or
+            has no source or key, or a source's key is mapped twice.
+    """
+    known = set(known_ids)
+    keys: list[SourceKey] = []
+    seen: set[tuple[str, str]] = set()
+    for line in read_csv(text, SOURCE_COLUMNS):
+        key = SourceKey(line["id"], line["source"], line["source_key"])
+        if key.our_id not in known:
+            msg = f"source key {key.source_key!r} uses unknown id {key.our_id!r}"
+            raise IdentityError(msg)
+        if not key.source or not key.source_key:
+            msg = f"row for {key.our_id!r} needs a source and a source_key"
+            raise IdentityError(msg)
+        if (key.source, key.source_key) in seen:
+            msg = f"{key.source} key {key.source_key!r} is mapped more than once"
+            raise IdentityError(msg)
+        seen.add((key.source, key.source_key))
+        keys.append(key)
+    return keys
+
+
 def load_identity(
-    sport: Sport, kind: str, path: Path | None = None
+    sport: Sport,
+    kind: str,
+    source: str = ESPN,
+    identity_file: Path | None = None,
+    sources_file: Path | None = None,
 ) -> dict[str, IdentityRow]:
-    """Load an identity file.
+    """Load one source's keys with the identity rows they map to.
 
     Args:
         sport: Which sport.
         kind: "teams" or "conferences".
-        path: Read this file instead of the bundled one. Used in tests.
+        source: Which source's keys to load.
+        identity_file: Read this identity file instead of the bundled one.
+        sources_file: Read this source key file instead of the bundled one.
 
     Returns:
-        The rows keyed by ESPN id.
+        The identity rows keyed by the source's own key.
 
     Raises:
-        IdentityError: If the sport has no identity file, or it is invalid.
+        IdentityError: If the sport has no identity files, or they are invalid.
     """
-    file = path or identity_path(sport, kind)
-    if not file.is_file():
-        msg = f"no {kind} identity file for {sport.value}: expected {file.name}"
+    identity_at = identity_file or identity_path(sport, kind)
+    sources_at = sources_file or identity_path(sport, kind, sources=True)
+    for file in (identity_at, sources_at):
+        if not file.is_file():
+            msg = f"no {kind} identity file for {sport.value}: expected {file.name}"
+            raise IdentityError(msg)
+    rows = parse_identity(identity_at.read_text(encoding="utf-8"))
+    keys = parse_sources(sources_at.read_text(encoding="utf-8"), rows)
+    return {k.source_key: rows[k.our_id] for k in keys if k.source == source}
+
+
+def load_identity_ids(sport: Sport, kind: str) -> set[str]:
+    """Load every id in an identity file, whatever sources map to it.
+
+    Args:
+        sport: Which sport.
+        kind: "teams" or "conferences".
+
+    Returns:
+        The slug ids.
+    """
+    path = identity_path(sport, kind)
+    if not path.is_file():
+        msg = f"no {kind} identity file for {sport.value}: expected {path.name}"
         raise IdentityError(msg)
-    return parse_identity(file.read_text(encoding="utf-8"))
+    return set(parse_identity(path.read_text(encoding="utf-8")))
 
 
 def require_known(
-    rows: Mapping[str, IdentityRow], espn_ids: Iterable[str], kind: str
+    rows: Mapping[str, IdentityRow], keys: Iterable[str], kind: str
 ) -> None:
-    """Fail unless every id is in the identity file.
+    """Fail unless every key is in the identity files.
 
     Args:
-        rows: The loaded identity rows, keyed by ESPN id.
-        espn_ids: The ids a source reported.
+        rows: The loaded identity rows, keyed by the source's key.
+        keys: The keys a source reported.
         kind: "teams" or "conferences", for the error message.
 
     Raises:
-        IdentityError: Listing every unknown id, so one run finds them all.
+        IdentityError: Listing every unknown key, so one run finds them all.
     """
     # Digit strings sort by length first, which is numeric order.
-    unknown = sorted(set(espn_ids) - set(rows), key=lambda i: (len(i), i))
+    unknown = sorted(set(keys) - set(rows), key=lambda i: (len(i), i))
     if unknown:
         msg = (
-            f"{len(unknown)} {kind} missing from the identity file: {unknown}. "
+            f"{len(unknown)} {kind} missing from the identity files: {unknown}. "
             f"Run draft-identity --kind {kind}, review the rows, and add them."
         )
         raise IdentityError(msg)
@@ -171,42 +278,46 @@ def slugify(text: str) -> str:
 
 
 def draft_rows(
-    candidates: Iterable[tuple[str, str, str]], known: Mapping[str, IdentityRow]
-) -> list[IdentityRow]:
-    """Propose rows for ids the identity file does not know.
+    candidates: Iterable[tuple[str, str, str]],
+    known: Mapping[str, IdentityRow],
+    taken: Iterable[str] = (),
+) -> list[Draft]:
+    """Propose identity rows for source keys the files do not know.
 
-    A slug that is already taken gets the ESPN id added to it, and a number
+    A slug that is already taken gets the source key added to it, and a number
     after that if even that is taken, so a clash is visible in review and never
     silently merges two teams.
 
     Args:
-        candidates: (ESPN id, display name, abbreviation) for every id seen.
-        known: The rows already in the file, keyed by ESPN id.
+        candidates: (source key, display name, abbreviation) for every key seen.
+        known: The rows already mapped for this source, keyed by source key.
+        taken: Slug ids already in the identity file, whatever their source.
 
     Returns:
-        New rows, sorted by slug, for a person to review.
+        New rows with the key that prompted each, sorted by slug, for a person
+        to review.
     """
-    taken = {row.our_id for row in known.values()}
-    drafted: dict[str, IdentityRow] = {}
-    for espn_id, name, abbreviation in sorted(set(candidates)):
-        if espn_id in known or espn_id in drafted:
+    used = {row.our_id for row in known.values()} | set(taken)
+    drafted: dict[str, Draft] = {}
+    for source_key, name, abbreviation in sorted(set(candidates)):
+        if source_key in known or source_key in drafted:
             continue
         base = slugify(name)
         slug = base
-        if slug in taken:
-            slug = f"{base}-{espn_id}"
-        # Keep going until the slug is free, so two ids never share one.
+        if slug in used:
+            slug = f"{base}-{source_key}"
+        # Keep going until the slug is free, so two keys never share one.
         counter = 2
-        while slug in taken:
-            slug = f"{base}-{espn_id}-{counter}"
+        while slug in used:
+            slug = f"{base}-{source_key}-{counter}"
             counter += 1
-        taken.add(slug)
-        drafted[espn_id] = IdentityRow(slug, name, abbreviation, espn_id)
-    return sorted(drafted.values(), key=lambda row: row.our_id)
+        used.add(slug)
+        drafted[source_key] = Draft(IdentityRow(slug, name, abbreviation), source_key)
+    return sorted(drafted.values(), key=lambda draft: draft.row.our_id)
 
 
 def format_rows(rows: Sequence[IdentityRow]) -> str:
-    """Write rows as CSV lines without a header, ready to append.
+    """Write identity rows as CSV lines without a header, ready to append.
 
     Args:
         rows: The rows to write.
@@ -217,5 +328,21 @@ def format_rows(rows: Sequence[IdentityRow]) -> str:
     buffer = io.StringIO()
     writer = csv.writer(buffer, lineterminator="\n")
     for row in rows:
-        writer.writerow([row.our_id, row.name, row.abbreviation, row.espn_id])
+        writer.writerow([row.our_id, row.name, row.abbreviation])
+    return buffer.getvalue()
+
+
+def format_source_keys(keys: Sequence[SourceKey]) -> str:
+    """Write source keys as CSV lines without a header, ready to append.
+
+    Args:
+        keys: The source keys to write.
+
+    Returns:
+        CSV text, one line per key.
+    """
+    buffer = io.StringIO()
+    writer = csv.writer(buffer, lineterminator="\n")
+    for key in keys:
+        writer.writerow([key.our_id, key.source, key.source_key])
     return buffer.getvalue()

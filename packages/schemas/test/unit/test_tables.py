@@ -24,8 +24,8 @@ GAME = Game(
     game_id="g1",
     season=2026,
     game_date=date(2026, 1, 4),
-    home_team_id="duke",
-    away_team_id="unc",
+    home_team_id="illinois",
+    away_team_id="indiana",
     neutral_site=False,
     home_score=80,
     away_score=70,
@@ -62,8 +62,8 @@ def test_team_row_encodes_source_ids_as_sorted_json() -> None:
     team = Team(
         sport=Sport.MBB,
         sources=frozenset({"ncaa", "espn"}),
-        team_id="duke",
-        name="Duke",
+        team_id="illinois",
+        name="Illinois",
         source_ids={"ncaa": "193", "espn": "150"},
     )
     row = dict(zip(TABLE_COLUMNS[TEAMS], row_of(TEAMS, team), strict=True))
