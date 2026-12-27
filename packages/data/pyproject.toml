@@ -16,7 +16,7 @@ draft-identity = "final_foursight_data.draft_identity:main"
 normalize-espn = "final_foursight_data.espn_canonical:main"
 
 [build-system]
-requires = ["uv_build>=0.11.16,<0.14.0"]
+requires = ["uv_build>=0.11.16,<0.15.0"]
 build-backend = "uv_build"
 
 [tool.uv.sources]
